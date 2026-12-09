@@ -2,6 +2,8 @@
 
 ## Assisted download 0.2.3 (current)
 
+**Live assisted flow passed on 2026-12-09.** Extension 0.2.3 prepared FBX for Unity, with skin, 30 FPS and no keyframe reduction for X Bot / Running. The tool returned awaiting_user_confirmation. After the user clicked the final Download button in Mixamo, the same request ID resolved to Chrome download ID 36 with state complete, exists true, 1,813,648 bytes received and no error. A local file check confirmed a matching size and a binary FBX header. This verifies preparation, trusted confirmation, receipt correlation and file saving; skeletal animation playback and Unity import are not covered by this check. File paths and account data are omitted from this public report.
+
 The user supplied a screenshot of a completed manual X Bot@Running.fbx download (about 1.7 MB). This confirms manual downloading works in that environment; it does not establish the exact cause of the previous synthetic-click failure. The content script previously used HTMLElement.click() for final confirmation, which does not create trusted user activation.
 
 The current download tool prepares settings only and returns awaiting_user_confirmation. A real page click arms receipt matching. Ten tests passed, including preparation without clicking the final button and rejection of premature receipt matching. Syntax checks passed. Live verification of this updated assisted flow is pending extension reload and page refresh. The successful manual download is not silently assigned to the earlier uncertain automatic export. Earlier automatic-submission notes below are historical.

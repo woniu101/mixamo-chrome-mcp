@@ -1,6 +1,6 @@
 # Mixamo Chrome MCP
 
-> **0.2.3 下载流程：MCP 填好参数 → 你在 Mixamo 网页点最后一次 Download → MCP 查询结果。** 不再用脚本点击最终确认。任务先显示 awaiting_user_confirmation，收到真实页面点击后才开始匹配回执。用户已验证普通手动下载成功，新版辅助流程仍需重新加载扩展、刷新网页后实测。下文旧版自动提交说明以此处为准。
+> **0.2.3 下载流程已实测：MCP 填好参数 → 你在 Mixamo 网页点最后一次 Download → MCP 查询结果。** 这条流程已取得 Chrome 完成回执，并检查本地文件大小与二进制 FBX 文件头。不再用脚本点击最终确认。任务先显示 awaiting_user_confirmation，收到真实页面点击后才开始匹配回执。下文旧版自动提交说明以此处为准。
 
 一个实验性的本地 MCP：通过 Chrome 扩展连接你**日常浏览器中已经登录的 Mixamo 标签页**。不启动自动化登录浏览器，不提取 Cookie，也不调用 Adobe 私有 API。
 

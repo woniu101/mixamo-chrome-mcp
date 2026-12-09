@@ -1,6 +1,6 @@
 # Mixamo Chrome MCP
 
-> **0.2.3 download behavior:** MCP prepares settings only. Click the final Download button yourself in Mixamo, then query the original request ID. A trusted page click arms receipt matching. Preparation is not export submission or download completion. The user confirmed normal manual downloading works; live verification of this updated assisted flow is pending a reload. Older automatic-submission instructions below are superseded by this behavior.
+> **0.2.3 download behavior (live verified):** MCP prepares settings only. Click the final Download button yourself in Mixamo, then query the original request ID. A trusted page click arms receipt matching. The assisted flow was verified through a completed Chrome download and local binary FBX header check. Preparation is not export submission or download completion. Older automatic-submission instructions below are superseded by this behavior.
 
 [简体中文](README.zh-CN.md)
 
