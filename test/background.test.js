@@ -4,14 +4,14 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const source = readFileSync(new URL('../extension/background.js', import.meta.url),'utf8');
 const helper = readFileSync(new URL('../extension/downloads.js', import.meta.url),'utf8');
-function harness({failDownload=false}={}) {
+function harness({failDownload=false,pageResponse}={}) {
  let calls=0, downloadCalls=0;
  let records=[];
  let nav;
  let downloadArgs;
  const sandbox={console,URL,Date,Map,Number,JSON,String,Boolean,RegExp,Error,setTimeout,clearTimeout,setInterval,clearInterval,
  chrome:{storage:{session:{get:async()=>({}),set:async()=>{},remove:async()=>{}}},runtime:{onMessage:{addListener(){}}},
- tabs:{get:async()=>({url:'https://www.mixamo.com/#/?query=running'}),update:async()=>({}),onRemoved:{addListener(){}},sendMessage:async(id,message)=>{if(message.action==='status') return {ok:true,result:{content_protocol:3}};calls++;return {ok:true,result:{submitted:true}};}},
+ tabs:{get:async()=>({url:'https://www.mixamo.com/#/?query=running'}),update:async()=>({}),onRemoved:{addListener(){}},sendMessage:async(id,message)=>{if(message.action==='status') return {ok:true,result:{content_protocol:4}};calls++;return pageResponse? pageResponse(message):{ok:true,result:{submitted:true}};}},
  webNavigation:{onBeforeNavigate:{addListener(fn){nav=fn;}}},
  downloads:{onCreated:{addListener(){}},download:async args=>{downloadCalls++;downloadArgs=args;if(failDownload)throw new Error('do not leak signed URL');return 71;},search:async query=>query.id?records.filter(x=>x.id===query.id):records}},
  importScripts(){},MIXAMO_BRIDGE_CONFIG:{port:18767,token:'test'}};
@@ -41,4 +41,20 @@ test('failed download initiation stays uncertain and does not replay or leak sig
  const status=await h.call('download_status',{request_id:args.request_id});assert.equal(status.state,'unconfirmed');
  assert.equal(JSON.stringify(status).includes('test-secret'),false);
  await h.call('download',args);await h.capture({tabId:7,frameId:0,url});assert.equal(h.downloadCalls,1);
+});
+
+test('upload commit uncertainty is retained and never replays the file input',async()=>{
+ let commits=0;
+ const h=harness({pageResponse:message=>{
+  if(message.action==='upload_commit'){commits++;throw new Error('page disconnected during submit');}
+  return {ok:true,result:{state:'receiving',received:0}};
+ }});
+ const metadata={request_id:'upload-session-001',sha256:'a'.repeat(64),size:12,name:'model.fbx'};
+ await h.call('upload_begin',metadata);
+ await assert.rejects(h.call('upload_commit',{request_id:metadata.request_id}),/uncertain/);
+ assert.equal((await h.call('upload_begin',metadata)).state,'unconfirmed');
+ assert.equal((await h.call('upload_commit',{request_id:metadata.request_id})).state,'unconfirmed');
+ assert.equal(commits,1);
+ await assert.rejects(h.call('upload_begin',{...metadata,sha256:'b'.repeat(64)}),/different file/);
+ const status=await h.call('upload_status',{request_id:metadata.request_id});assert.equal(status.job.state,'unconfirmed');
 });

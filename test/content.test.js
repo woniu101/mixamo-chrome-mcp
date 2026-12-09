@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
+import { webcrypto, createHash } from 'node:crypto';
+import { File } from 'node:buffer';
 const source = readFileSync(new URL('../extension/content.js', import.meta.url), 'utf8');
 function page(html) {
   const dom = new JSDOM(html, { url: 'https://www.mixamo.com/#/', runScripts: 'outside-only' });
@@ -67,8 +69,57 @@ test('upload distinguishes manual marker input and does not infer success from c
   const { dom, call } = page(fixture + '<div class="autorig-modal">Place markers on chin, wrists and knees.</div>');
   try {
     assert.equal((await call('upload_status')).result.state, 'needs_markers');
-    assert.match((await call('open_upload')).result.next_step, /manual/);
+    assert.match((await call('open_upload')).result.next_step, /mixamo_upload_character/);
     dom.window.document.querySelector('.autorig-modal').remove();
     assert.equal((await call('upload_status')).result.state, 'no_upload_dialog');
   } finally { dom.window.close(); }
+});
+
+test('character IDs and indexed trim controls are read and edited without ambiguous writes',async()=>{
+ const {dom,call}=page(fixture+'<div class="product-character"><img src="https://www.mixamo.com/api/v1/characters/12345678-1234-1234-1234-123456789abc/assets/thumbnails/static.png"><p>Y Bot</p></div>');
+ try{
+  dom.window.location.hash='/?page=1&type=Character&query=';
+  const result=await call('catalog',{kind:'characters',page:1,query:''});
+  assert.equal(result.ok,true);assert.equal(result.result.items[0].name,'Y Bot');
+  assert.equal((await call('set_parameter',{name:'trim',index:1,value:90})).ok,true);
+  assert.equal(dom.window.document.querySelectorAll('[name=trim]')[1].value,'90');
+  assert.equal((await call('set_parameter',{name:'trim',index:8,value:10})).ok,false);
+ }finally{dom.window.close();}
+});
+
+test('upload verifies full content hash and never dispatches the same file twice',async()=>{
+ const {dom,call}=page(fixture+'<div class="autorig-modal"><input type="file"></div>');
+ const input=dom.window.document.querySelector('input[type=file]');let files=[],changes=0;
+ Object.defineProperty(input,'files',{get:()=>files,set:value=>{files=value;}});
+ Object.defineProperty(dom.window.crypto,'subtle',{value:webcrypto.subtle});dom.window.File=File;
+ dom.window.DataTransfer=class{files=[];items={add:file=>this.files.push(file)};};
+ input.addEventListener('change',()=>changes++);
+ const bytes=Buffer.from('test FBX bytes');
+ const args={request_id:'upload-content-001',name:'test.fbx',size:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')};
+ try{
+  assert.equal((await call('upload_begin',args)).result.received,0);
+  assert.match((await call('upload_chunk',{request_id:args.request_id,offset:1,data:bytes.toString('base64')})).error,/offset/);
+  await call('upload_chunk',{request_id:args.request_id,offset:0,data:bytes.toString('base64')});
+  const result=await call('upload_commit',{request_id:args.request_id});assert.equal(result.result.state,'submitted');
+  assert.equal(changes,1);assert.deepEqual(Buffer.from(await files[0].arrayBuffer()),bytes);
+  await call('upload_commit',{request_id:args.request_id});assert.equal(changes,1);
+ }finally{dom.window.close();}
+ const bad=page(fixture+'<div class="autorig-modal"><input type="file"></div>');
+ Object.defineProperty(bad.dom.window.crypto,'subtle',{value:webcrypto.subtle});bad.dom.window.File=File;
+ try{
+  await bad.call('upload_begin',{...args,sha256:'0'.repeat(64)});
+  await bad.call('upload_chunk',{request_id:args.request_id,offset:0,data:bytes.toString('base64')});
+  assert.match((await bad.call('upload_commit',{request_id:args.request_id})).error,/hash mismatch/);
+ }finally{bad.dom.window.close();}
+});
+
+test('playback frame selection pauses first and rejects frames outside the live clip',async()=>{
+ const {dom,call}=page(fixture+'<div class="viewer"><canvas></canvas></div><div class="playback-buttons"><span class="fa fa-pause"></span></div><input class="playback-frames-current" value="5"><span class="playback-frames-total">21</span>');
+ const button=dom.window.document.querySelector('.playback-buttons span');button.onclick=()=>{button.className=button.classList.contains('fa-pause')?'fa fa-play':'fa fa-pause';};
+ try{
+  assert.equal((await call('preview',{action:'status'})).result.playing,true);
+  assert.equal((await call('preview',{action:'frame',frame:10})).result.after.frame,10);
+  assert.equal((await call('preview',{action:'status'})).result.playing,false);
+  assert.match((await call('preview',{action:'frame',frame:22})).error,/outside/);
+ }finally{dom.window.close();}
 });

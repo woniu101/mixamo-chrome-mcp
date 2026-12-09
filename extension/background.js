@@ -2,9 +2,12 @@ importScripts('config.js');
 importScripts('downloads.js');
 const settings = globalThis.MIXAMO_BRIDGE_CONFIG;
 const jobs = new Map();
+const uploads = new Map();
 const downloadsReady = chrome.storage.session.get('downloadJobs').then(saved => {
   for (const job of saved.downloadJobs || []) jobs.set(job.request_id, job);
 });
+const uploadsReady=chrome.storage.session.get('uploadJobs').then(saved=>{for(const job of saved.uploadJobs||[]) uploads.set(job.request_id,job);});
+async function saveUploads(){await chrome.storage.session.set({uploadJobs:[...uploads.values()]});}
 async function saveJobs() { await chrome.storage.session.set({ downloadJobs: [...jobs.values()] }); }
 function publicJob(job) {
   const { options, return_url, tab_id, ...result } = job;
@@ -13,7 +16,7 @@ function publicJob(job) {
 async function pageCommand(action, args = {}) {
   if (['download', 'open_upload', 'upload_status'].includes(action)) {
     const probe = await chrome.tabs.sendMessage(tabId, { kind: 'mixamo-mcp-command', action: 'status', args: {} });
-    if (probe?.result?.content_protocol !== 3) throw new Error('PAGE_REFRESH_REQUIRED: refresh the Mixamo page to load the updated content script, then reconnect. No transfer submitted.');
+    if (probe?.result?.content_protocol !== 4) throw new Error('PAGE_REFRESH_REQUIRED: refresh the Mixamo page to load the updated content script, then reconnect. No transfer submitted.');
   }
   const response = await chrome.tabs.sendMessage(tabId, { kind: 'mixamo-mcp-command', action, args });
   if (!response?.ok) throw new Error(response?.error || 'Content script unavailable; reload the Mixamo tab and reconnect.');
@@ -60,6 +63,44 @@ chrome.webNavigation.onBeforeNavigate.addListener(details => { captureExport(det
 });
 async function transferCommand(action, args) {
   await downloadsReady;
+  if(action==='upload_status' && args.request_id){
+    await uploadsReady;
+    const job=uploads.get(args.request_id);
+    if(!job)throw new Error('Unknown upload request_id');
+    return {job,dialog:await pageCommand('upload_status')};
+  }
+  if(action==='screenshot'){
+    const tab=await chrome.tabs.get(tabId);
+    const [active]=await chrome.tabs.query({active:true,windowId:tab.windowId});
+    if(active?.id!==tabId || !mixamoURL(tab.url))throw new Error('Activate the connected Mixamo tab first; no other tab will be captured.');
+    const data=await chrome.tabs.captureVisibleTab(tab.windowId,{format:'png'});
+    const [after]=await chrome.tabs.query({active:true,windowId:tab.windowId});
+    const current=await chrome.tabs.get(tabId);
+    if(after?.id!==tabId || !mixamoURL(current.url))throw new Error('Active tab changed during capture; screenshot discarded.');
+    if(!data.startsWith('data:image/png;base64,'))throw new Error('Unexpected screenshot format');
+    return {image:data.split(',')[1]};
+  }
+  if(action.startsWith('upload_') && action!=='upload_status'){
+    await uploadsReady;
+    if(!/^[\w-]{8,80}$/.test(args.request_id||''))throw new Error('Invalid upload request_id');
+    const known=uploads.get(args.request_id);
+    if(action==='upload_begin'){
+      if(known && (known.sha256!==args.sha256 || known.size!==args.size))throw new Error('Upload ID already belongs to a different file');
+      if(known && known.state!=='receiving')return known;
+      if([...uploads.values()].some(job=>job.request_id!==args.request_id && ['receiving','submitting','unconfirmed'].includes(job.state)))throw new Error('Another upload is pending; inspect the original before replacing it.');
+      const result=await pageCommand(action,args);
+      uploads.set(args.request_id,{request_id:args.request_id,sha256:args.sha256,size:args.size,state:'receiving'});await saveUploads();return result;
+    }
+    if(!known)throw new Error('Unknown upload request_id');
+    if(known.state!=='receiving')return known;
+    if(action==='upload_chunk')return pageCommand(action,args);
+    if(action==='upload_commit'){
+      known.state='submitting';await saveUploads();
+      try{const result=await pageCommand(action,args);known.state='submitted';await saveUploads();return result;}
+      catch{known.state='unconfirmed';await saveUploads();throw new Error('Upload submission is uncertain. Inspect the original request; never replay with a new ID.');}
+    }
+    throw new Error('Unsupported upload action');
+  }
   if (action === 'download_status') {
     const job = jobs.get(args.request_id);
     if (!job) throw new Error('Unknown request_id; do not create a replacement export to recover it.');
@@ -77,7 +118,15 @@ async function transferCommand(action, args) {
     } else if (Date.now() - active.started_at > 180000) active.state = 'unconfirmed';
     await saveJobs(); return publicJob(jobs.get(job.request_id));
   }
-  if (action !== 'download') return pageCommand(action, args);
+  if (action !== 'download') {
+    const result=await pageCommand(action,args);
+    if(action==='rig_action' && args.action==='close'){
+      await uploadsReady;
+      for(const job of uploads.values())if(job.state==='receiving')job.state='cancelled';
+      await saveUploads();
+    }
+    return result;
+  }
   if (!/^[a-zA-Z0-9_-]{8,80}$/.test(args.request_id || '')) throw new Error('Invalid request_id');
   const existing = jobs.get(args.request_id);
   if (existing) {
@@ -87,7 +136,7 @@ async function transferCommand(action, args) {
   if ([...jobs.values()].some(job => ['submitting','awaiting_user_confirmation','awaiting_download','awaiting_export','starting_download','downloading'].includes(job.state))) throw new Error('An export is already active. Check its original request_id first.');
   if (jobs.size >= 100) throw new Error('Download session history is full. Restart Chrome after checking all original jobs.');
   const probe = await pageCommand('status');
-  if (probe.content_protocol !== 3) throw new Error('PAGE_REFRESH_REQUIRED: refresh the Mixamo page then reconnect. No transfer submitted.');
+  if (probe.content_protocol !== 4) throw new Error('PAGE_REFRESH_REQUIRED: refresh the Mixamo page then reconnect. No transfer submitted.');
   const currentTab = await chrome.tabs.get(tabId);
   if (!mixamoURL(currentTab.url)) throw new Error('Open the intended Mixamo tab first.');
   const job = { request_id: args.request_id, options: args, started_at: Date.now(), download_id: null, state: 'submitting', mode: 'automatic', tab_id: tabId, return_url: currentTab.url };
@@ -122,7 +171,7 @@ async function connect() {
     if (!mixamoURL(tab.url)) throw new Error('The connected tab is no longer on Mixamo.');
     const ws = new WebSocket(`ws://127.0.0.1:${settings.port}/bridge`);
     socket = ws; status = 'connecting';
-    ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', token: settings.token, extension_version: chrome.runtime.getManifest().version, protocol_version: 3 }));
+    ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', token: settings.token, extension_version: chrome.runtime.getManifest().version, protocol_version: 4 }));
     ws.onmessage = async event => {
       let message;
       try { message = JSON.parse(event.data); } catch { return; }

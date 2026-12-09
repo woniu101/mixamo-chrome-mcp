@@ -4,7 +4,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
 
-const ACTIONS = new Set(['status', 'list', 'search', 'select', 'parameters', 'set_parameter', 'download', 'download_status', 'open_upload', 'upload_status']);
+const ACTIONS = new Set(['status', 'list', 'search', 'select', 'parameters', 'set_parameter', 'download', 'download_status', 'open_upload', 'upload_status','catalog','select_character','screenshot','rig_action','rig_drag','rig_control','preview','upload_begin','upload_chunk','upload_commit']);
 export function createBridge(settings = config()) {
   let peer = null;
   let peerVersion = null;
@@ -24,6 +24,7 @@ export function createBridge(settings = config()) {
     if (!ACTIONS.has(action)) throw new Error('Unsupported action');
     if (!peer || peer.readyState !== WebSocket.OPEN) throw new Error('EXTENSION_DISCONNECTED: load the extension and click Connect on a signed-in Mixamo tab.');
     if (['download', 'download_status', 'open_upload', 'upload_status'].includes(action) && peerProtocol < 3) throw new Error('EXTENSION_UPDATE_REQUIRED: automatic transfers need extension 0.3.0. Reload Mixamo Chrome MCP in chrome://extensions, refresh the Mixamo page, then connect again. No transfer submitted.');
+    if (['catalog','select_character','screenshot','rig_action','rig_drag','rig_control','preview','upload_begin','upload_chunk','upload_commit'].includes(action) && peerProtocol<4) throw new Error('EXTENSION_UPDATE_REQUIRED: reload extension 0.4.0 and refresh Mixamo.');
     if (busy) throw new Error('BUSY: another operation is running; wait for it to finish.');
     busy = true;
     const id = String(++sequence);
@@ -41,18 +42,18 @@ export function createBridge(settings = config()) {
     if (req.headers.origin || !authorized(req.headers.authorization)) { res.writeHead(403).end(); return; }
     res.setHeader('Content-Type', 'application/json');
     if (req.method === 'GET' && req.url === '/health') {
-      res.end(JSON.stringify({ service: 'mixamo-chrome-mcp', version: '0.3.0', connected: Boolean(peer), extension_version: peerVersion, protocol_version: peerProtocol, transfers_supported: Boolean(peer) && peerProtocol >= 3, busy })); return;
+      res.end(JSON.stringify({ service: 'mixamo-chrome-mcp', version: '0.4.0', connected: Boolean(peer), extension_version: peerVersion, protocol_version: peerProtocol, transfers_supported: Boolean(peer) && peerProtocol >= 3, busy })); return;
     }
     if (req.method !== 'POST' || req.url !== '/call') { res.writeHead(404).end(); return; }
     try {
       let body = '';
-      for await (const chunk of req) { body += chunk; if (body.length > 8192) throw new Error('Request too large'); }
+      for await (const chunk of req) { body += chunk; if (body.length > 262144) throw new Error('Request too large'); }
       const { action, args } = JSON.parse(body);
       const result = await dispatch(action, args);
       res.end(JSON.stringify({ ok: true, result }));
     } catch (error) { res.writeHead(400).end(JSON.stringify({ ok: false, error: error.message })); }
   });
-  const sockets = new WebSocketServer({ noServer: true, maxPayload: 262144 });
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: 12*1024*1024 });
   server.on('upgrade', (req, socket, head) => {
     const origin = req.headers.origin || '';
     if (req.url !== '/bridge' || !/^chrome-extension:\/\/[a-p]{32}$/.test(origin)) { socket.destroy(); return; }
@@ -67,7 +68,7 @@ export function createBridge(settings = config()) {
           if (message.type !== 'hello' || !authorized(`Bearer ${message.token}`) || peer) { ws.close(1008, 'Authentication failed or already connected'); return; }
           authenticated = true; clearTimeout(authTimer); peer = ws;
           peerVersion = typeof message.extension_version === 'string' ? message.extension_version.slice(0,32) : 'legacy';
-          peerProtocol = [2,3].includes(message.protocol_version) ? message.protocol_version : 0;
+          peerProtocol = [2,3,4].includes(message.protocol_version) ? message.protocol_version : 0;
           ws.send(JSON.stringify({ type: 'ready' })); return;
         }
         if (message.type === 'ping') { ws.send(JSON.stringify({ type: 'pong' })); return; }

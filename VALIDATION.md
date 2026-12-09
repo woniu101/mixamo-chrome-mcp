@@ -1,12 +1,17 @@
 # Validation status
 
-## Automatic downloads 0.3.0 (current, live verified)
+## 0.4.0 expansion — live acceptance pending
+
+Eighteen local tests and syntax checks pass; npm audit reports zero vulnerabilities. Tests cover file chunk offsets/resume, absolute path/type/size checks, whole-file SHA-256 verification before submission, duplicate file-input dispatch prevention, playback pause-before-seek, out-of-clip frame rejection, character ID parsing, indexed trim and existing download/bridge protections. Implemented 19 MCP tools. New character catalog/selection, upload, rig controls/marker dragging, trim, preview and screenshot features require extension 0.4.0/protocol 4 and actual webpage acceptance; no real model upload or rigging success is claimed yet. Marker dragging is experimental. Existing 0.3.0 automatic FBX evidence below remains valid for that tested version. Historical sections describe their own versions only.
+
+
+## Automatic downloads 0.3.0 (live verified)
 
 Replaced manual final confirmation with automatic export submission plus a narrowly filtered webNavigation listener and chrome.downloads.download. Only the bound tab's top-level navigation to the observed Mixamo S3 export host/path can trigger a download, and only while exactly one automatic export job is active. Signed URL stays in memory within the callback; Chrome receives it directly. The Mixamo tab is restored to its previous route, and the returned download ID is persisted for exact polling instead of heuristic receipt matching.
 
 Twelve local tests passed, including exact tab/frame/host/path validation, spoofed URL rejection, output filename filtering, one automatic API call under duplicate navigation events, uncertain initiation without replay, no URL leakage in results, and exact download-ID completion polling. Live verification succeeded on 2026-12-09: extension 0.3.0, protocol 3 and the existing signed-in Chrome tab automatically exported X Bot / Running as FBX for Unity, with skin, 30 FPS and no keyframe reduction. No user click was requested or used during export. The original job resolved to Chrome download ID 37, state complete, exists true, danger safe, no error, and 1,813,648 bytes received. The saved file had the binary FBX signature and format version 7700. Repeating the same request ID returned the same completed job and download ID without another export. The Mixamo tab was restored, remained signed in and answered status afterward. This verifies one real end-to-end unattended export; Unity import, skeletal animation playback and cross-platform reliability are not covered. File paths, credentials and signed URLs are omitted from this public report. Applying this change requires reloading extension 0.3.0, allowing the webNavigation permission and refreshing the Mixamo page. Previous assisted-flow verification below applies to 0.2.3.
 
-## Assisted download 0.2.3 (current)
+## Assisted download 0.2.3 (historical)
 
 **Live assisted flow passed on 2026-12-09.** Extension 0.2.3 prepared FBX for Unity, with skin, 30 FPS and no keyframe reduction for X Bot / Running. The tool returned awaiting_user_confirmation. After the user clicked the final Download button in Mixamo, the same request ID resolved to Chrome download ID 36 with state complete, exists true, 1,813,648 bytes received and no error. A local file check confirmed a matching size and a binary FBX header. This verifies preparation, trusted confirmation, receipt correlation and file saving; skeletal animation playback and Unity import are not covered by this check. File paths and account data are omitted from this public report.
 
