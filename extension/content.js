@@ -43,7 +43,7 @@
     return { dialog_open: true, state: /place.*marker|chin|wrists|elbows|knees|groin/i.test(message) ? 'needs_markers' : /review/i.test(message) ? 'review_required' : /error|unable|failed/i.test(message) ? 'error' : /uploading|processing|rigging/i.test(message) ? 'processing' : 'awaiting_file_or_input', progress: value === null || value === undefined ? null : Number(value), message: message.slice(0, 2200) };
   }
   async function execute(action, args = {}) {
-    if (action === 'status') return state();
+    if (action === 'status') return { ...state(), content_protocol: 2 };
     requireLogin();
     if (action === 'list') return { items: cards(), pagination: text(document.querySelector('.search-description')), route: location.hash };
     if (action === 'parameters') return parameters();

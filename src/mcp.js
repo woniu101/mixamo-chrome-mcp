@@ -28,7 +28,7 @@ async function ensureBridge() {
   throw new Error('Cannot start the local bridge; run npm run bridge to see the error.');
 }
 await ensureBridge();
-const mcp = new McpServer({ name: 'mixamo-chrome-mcp', version: '0.2.0' });
+const mcp = new McpServer({ name: 'mixamo-chrome-mcp', version: '0.2.1' });
 function tool(name, description, schema, action, readOnly = true) {
   mcp.registerTool(name, { description, inputSchema: schema, annotations: { readOnlyHint: readOnly, destructiveHint: false, openWorldHint: true } }, async args => {
     try {

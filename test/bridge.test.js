@@ -33,6 +33,7 @@ test('authenticated commands correlate results, reject concurrency and recover a
   ws.send(JSON.stringify({ id: 'not-the-request', ok: true, result: 'ignored' }));
   ws.send(JSON.stringify({ id: message.id, ok: true, result: { logged_in: true } }));
   assert.deepEqual(await operation, { ok: true, result: { logged_in: true } });
+  assert.match((await call('download')).error, /EXTENSION_UPDATE_REQUIRED/);
   assert.match((await call('arbitrary_eval')).error, /Unsupported/);
   const next = once(ws, 'message'); const pending = call(); await next; ws.close();
   assert.match((await pending).error, /DISCONNECTED/);

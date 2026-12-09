@@ -31,3 +31,7 @@ Implemented the user-approved compact concept: 320px wide and about 235px tall w
 ## Transfers 0.2.0
 
 Live Mixamo download options were inspected: FBX for Unity, skin, frame rate and keyframe reduction matched the implementation. Ten local tests passed, including synthetic export option application, upload marker-state detection, safe receipt matching and the background job lifecycle (duplicate-ID replay, conflicting options, active-job exclusion and completion readback). New tools have not yet been exercised against a reloaded real extension. No successful file download or model upload is claimed for this version.
+
+## Live transfer probe / 0.2.1
+
+The live connection and search succeeded, but transfer actions returned Unsupported action. A version handshake confirmed that Chrome was still running a legacy extension (no protocol version advertised). No download was submitted. Added explicit extension protocol negotiation and page-script version checks: old code is rejected before transfer submission with reload/refresh guidance. Ten tests passed, including rejection of a legacy peer. The browser must load extension 0.2.1 and refresh Mixamo before live export verification can continue.

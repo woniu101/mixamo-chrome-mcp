@@ -8,7 +8,7 @@ test('background records jobs before submission, replays do not click again, and
  let calls=0;
  let records=[];
  const sandbox={console,URL,Date,Map,Number,JSON,String,Boolean,RegExp,Error,setTimeout,clearTimeout,setInterval,clearInterval,
- chrome:{storage:{session:{get:async()=>({}),set:async()=>{},remove:async()=>{}}},runtime:{onMessage:{addListener(){}}},tabs:{onRemoved:{addListener(){}},sendMessage:async()=>{calls++;return {ok:true,result:{submitted:true}};}},downloads:{onCreated:{addListener(){}},search:async query=>query.id?records.filter(x=>x.id===query.id):records}},
+ chrome:{storage:{session:{get:async()=>({}),set:async()=>{},remove:async()=>{}}},runtime:{onMessage:{addListener(){}}},tabs:{onRemoved:{addListener(){}},sendMessage:async(id,message)=>{if(message.action==='status') return {ok:true,result:{content_protocol:2}};calls++;return {ok:true,result:{submitted:true}};}},downloads:{onCreated:{addListener(){}},search:async query=>query.id?records.filter(x=>x.id===query.id):records}},
  importScripts(){},MIXAMO_BRIDGE_CONFIG:{port:18767,token:'test'}};
  const ctx=vm.createContext(sandbox);vm.runInContext(helper,ctx);vm.runInContext(source,ctx);
  const call=(action,args)=>{ctx.action=action;ctx.args=args;return vm.runInContext('transferCommand(action,args)',ctx);};

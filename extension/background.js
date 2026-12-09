@@ -11,6 +11,10 @@ function publicJob(job) {
   return { ...result, options, note: job.state === 'unconfirmed' ? 'No matched download receipt. Inspect Chrome before any resubmission.' : 'Downloads use Chrome’s configured destination. Avoid simultaneous manual Mixamo downloads; matching uses referrer, file type and start time.' };
 }
 async function pageCommand(action, args = {}) {
+  if (['download', 'open_upload', 'upload_status'].includes(action)) {
+    const probe = await chrome.tabs.sendMessage(tabId, { kind: 'mixamo-mcp-command', action: 'status', args: {} });
+    if (probe?.result?.content_protocol !== 2) throw new Error('PAGE_REFRESH_REQUIRED: refresh the Mixamo page to load the updated content script, then reconnect. No transfer submitted.');
+  }
   const response = await chrome.tabs.sendMessage(tabId, { kind: 'mixamo-mcp-command', action, args });
   if (!response?.ok) throw new Error(response?.error || 'Content script unavailable; reload the Mixamo tab and reconnect.');
   return response.result;
@@ -49,6 +53,8 @@ async function transferCommand(action, args) {
   }
   if ([...jobs.values()].some(job => ['submitting','awaiting_download','downloading','unconfirmed'].includes(job.state))) throw new Error('An export is already active or unconfirmed. Check its original request_id before submitting another.');
   if (jobs.size >= 100) throw new Error('Download session history is full. Restart Chrome after checking all original jobs.');
+  const probe = await pageCommand('status');
+  if (probe.content_protocol !== 2) throw new Error('PAGE_REFRESH_REQUIRED: refresh the Mixamo page then reconnect. No transfer submitted.');
   const job = { request_id: args.request_id, options: args, started_at: Date.now(), download_id: null, state: 'submitting' };
   jobs.set(job.request_id, job); await saveJobs();
   try {
@@ -81,7 +87,7 @@ async function connect() {
     if (!mixamoURL(tab.url)) throw new Error('The connected tab is no longer on Mixamo.');
     const ws = new WebSocket(`ws://127.0.0.1:${settings.port}/bridge`);
     socket = ws; status = 'connecting';
-    ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', token: settings.token }));
+    ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', token: settings.token, extension_version: chrome.runtime.getManifest().version, protocol_version: 2 }));
     ws.onmessage = async event => {
       let message;
       try { message = JSON.parse(event.data); } catch { return; }
@@ -109,7 +115,7 @@ async function connect() {
 }
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (sender.id !== chrome.runtime.id || sender.tab) return;
-  if (message.kind === 'state') { respond({ status, tabId }); return; }
+  if (message.kind === 'state') { respond({ status, tabId, extension_version: chrome.runtime.getManifest().version }); return; }
   if (message.kind === 'disconnect') {
     userDisconnected = true; tabId = null; stopSocket(); status = 'disconnected';
     chrome.storage.session.remove('tabId'); respond({ status }); return;
