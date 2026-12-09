@@ -43,7 +43,7 @@
     return { dialog_open: true, state: /place.*marker|chin|wrists|elbows|knees|groin/i.test(message) ? 'needs_markers' : /review/i.test(message) ? 'review_required' : /error|unable|failed/i.test(message) ? 'error' : /uploading|processing|rigging/i.test(message) ? 'processing' : 'awaiting_file_or_input', progress: value === null || value === undefined ? null : Number(value), message: message.slice(0, 2200) };
   }
   async function execute(action, args = {}) {
-    if (action === 'status') return { ...state(), content_protocol: 2 };
+    if (action === 'status') return { ...state(), content_protocol: 3 };
     requireLogin();
     if (action === 'list') return { items: cards(), pagination: text(document.querySelector('.search-description')), route: location.hash };
     if (action === 'parameters') return parameters();
@@ -82,17 +82,8 @@
       if (!selects.every((select,i) => select.value === values[i])) throw new Error('Download settings could not be verified.');
       const button = modal.querySelector('.modal-footer button.btn-primary');
       if (!button || button.disabled || !/^download$/i.test(text(button))) throw new Error('Download confirmation unavailable; no export submitted.');
-      // Programmatic click is not user activation. Leave the final action to a
-      // genuine click and arm receipt matching only when that click occurs.
-      if (button.__mixamoConfirmListener) button.removeEventListener('click', button.__mixamoConfirmListener, true);
-      const listener = event => {
-        if (!event.isTrusted) return;
-        button.removeEventListener('click', listener, true);
-        chrome.runtime.sendMessage({ kind: 'mixamo-download-confirmed', request_id: args.request_id }).catch(() => {});
-      };
-      button.__mixamoConfirmListener = listener;
-      button.addEventListener('click', listener, true);
-      return { submitted: false, awaiting_user_confirmation: true, options: args, next_step: 'Click Download once in the Mixamo dialog, then poll the original request_id. Settings are prepared; no export has been submitted by MCP.' };
+      button.click();
+      return { submitted: true, options: args, note: 'Export requested. The extension will capture the generated vendor export navigation and start a Chrome download. Poll the original request_id.' };
     }
     if (action === 'search') {
       if (typeof args.query !== 'string' || args.query.length > 120) throw new Error('Invalid search query');

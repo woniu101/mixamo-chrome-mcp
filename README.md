@@ -1,6 +1,8 @@
 # Mixamo Chrome MCP
 
-> **0.2.3 download behavior (live verified):** MCP prepares settings only. Click the final Download button yourself in Mixamo, then query the original request ID. A trusted page click arms receipt matching. The assisted flow was verified through a completed Chrome download and local binary FBX header check. Preparation is not export submission or download completion. Older automatic-submission instructions below are superseded by this behavior.
+> **0.3.0 automatic download (live verification pending):** MCP submits the export, observes the bound tab's navigation to the exact Mixamo export host, and saves it using `chrome.downloads.download`. No final manual click is required. Poll the original request ID until Chrome reports complete. Files are stored in `Mixamo/` within Chrome's downloads directory, with unique filenames. Twelve local tests passed. Reload the extension, allow its new webNavigation permission, refresh Mixamo and reconnect to test it live. Older manual-confirmation instructions below describe 0.2.3 and are superseded for 0.3.0.
+
+The navigation listener is filtered to the exact observed Mixamo storage host and `/system/tmp/export_` path, and only acts for the connected tab with one active automatic job. The generated URL is validated for HTTPS, host, path, file type and attachment name. It is never logged or persisted. Chrome's security scanning remains in effect; the extension does not accept dangerous downloads or modify security settings. A rejected download remains uncertain/interrupted and is not replayed automatically. If Mixamo changes its export host/path, the parser stops matching instead of broadening access.
 
 [简体中文](README.zh-CN.md)
 

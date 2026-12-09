@@ -1,5 +1,11 @@
 # Validation status
 
+## Automatic downloads 0.3.0 (current, live verification pending)
+
+Replaced manual final confirmation with automatic export submission plus a narrowly filtered webNavigation listener and chrome.downloads.download. Only the bound tab's top-level navigation to the observed Mixamo S3 export host/path can trigger a download, and only while exactly one automatic export job is active. Signed URL stays in memory within the callback; Chrome receives it directly. The Mixamo tab is restored to its previous route, and the returned download ID is persisted for exact polling instead of heuristic receipt matching.
+
+Twelve local tests passed, including exact tab/frame/host/path validation, spoofed URL rejection, output filename filtering, one automatic API call under duplicate navigation events, uncertain initiation without replay, no URL leakage in results, and exact download-ID completion polling. No automatic live download success is claimed yet. Applying this change requires reloading extension 0.3.0, allowing the webNavigation permission and refreshing the Mixamo page. Previous assisted-flow verification below applies to 0.2.3.
+
 ## Assisted download 0.2.3 (current)
 
 **Live assisted flow passed on 2026-12-09.** Extension 0.2.3 prepared FBX for Unity, with skin, 30 FPS and no keyframe reduction for X Bot / Running. The tool returned awaiting_user_confirmation. After the user clicked the final Download button in Mixamo, the same request ID resolved to Chrome download ID 36 with state complete, exists true, 1,813,648 bytes received and no error. A local file check confirmed a matching size and a binary FBX header. This verifies preparation, trusted confirmation, receipt correlation and file saving; skeletal animation playback and Unity import are not covered by this check. File paths and account data are omitted from this public report.

@@ -20,3 +20,14 @@ test('idempotent download options cannot change under one request id', () => {
   assert.equal(api.sameOptions(options,{...options}),true);
   assert.equal(api.sameOptions(options,{...options,skin:false}),false);
 });
+
+test('export URL parser accepts only the observed vendor export location and a safe basename', () => {
+ const url = new URL('https://mixamo-storage-prod.s3.us-west-2.amazonaws.com/system/tmp/export_12345678-1234-1234-1234-123456789abc.fbx');
+ url.searchParams.set('X-Amz-Signature','private');url.searchParams.set('X-Amz-Expires','300');url.searchParams.set('response-content-disposition','attachment; filename="Running.fbx"');
+ assert.equal(api.exportTarget(url.href).filename,'Running.fbx');
+ const evil = new URL(url);evil.hostname+='.'+'evil.test';assert.equal(api.exportTarget(evil.href),null);
+ const executable = new URL(url);executable.searchParams.set('response-content-disposition','attachment; filename="bad.exe"');assert.equal(api.exportTarget(executable.href),null);
+ const credentials = new URL(url);credentials.username='user';assert.equal(api.exportTarget(credentials.href),null);
+ const otherPath = new URL(url);otherPath.pathname='/arbitrary.fbx';assert.equal(api.exportTarget(otherPath.href),null);
+ const missingSignature = new URL(url);missingSignature.searchParams.delete('X-Amz-Signature');assert.equal(api.exportTarget(missingSignature.href),null);
+});

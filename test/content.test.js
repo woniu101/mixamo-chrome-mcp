@@ -46,7 +46,7 @@ test('checks live bounds and rejects ambiguous controls, then verifies changes',
   } finally { dom.window.close(); }
 });
 
-test('download prepares options without any final click, and untrusted clicks cannot arm a receipt', async () => {
+test('automatic export validates options then submits exactly once', async () => {
   const modal = `<div class="asset-download-modal"><select><option value="fbx7_2019">FBX</option><option value="fbx7_unity">Unity</option></select><select><option value="true">With skin</option><option value="false">No skin</option></select><select><option value="24">24</option><option value="30">30</option></select><select><option value="0">none</option><option value="1">uniform</option></select><div class="modal-footer"><button class="btn-primary">Download</button></div></div>`;
   const { dom, call } = page(fixture + modal);
   let clicks = 0;
@@ -56,12 +56,9 @@ test('download prepares options without any final click, and untrusted clicks ca
     assert.equal((await call('download', { ...args, fps: 999 })).ok, false);
     assert.equal(clicks, 0);
     const result = await call('download', args);
-    assert.equal(result.result.submitted, false);
-    assert.equal(result.result.awaiting_user_confirmation, true);
+    assert.equal(result.result.submitted, true);
     assert.equal(result.result.complete, undefined);
-    assert.equal(clicks, 0);
-    dom.window.document.querySelector('button').click();
-    assert.equal(clicks, 1); // Does not call runtime.sendMessage (not available in this fixture).
+    assert.equal(clicks, 1);
     assert.deepEqual([...dom.window.document.querySelectorAll('select')].map(x=>x.value), ['fbx7_unity','false','30','0']);
   } finally { dom.window.close(); }
 });

@@ -23,7 +23,7 @@ export function createBridge(settings = config()) {
   async function dispatch(action, args = {}) {
     if (!ACTIONS.has(action)) throw new Error('Unsupported action');
     if (!peer || peer.readyState !== WebSocket.OPEN) throw new Error('EXTENSION_DISCONNECTED: load the extension and click Connect on a signed-in Mixamo tab.');
-    if (['download', 'download_status', 'open_upload', 'upload_status'].includes(action) && peerProtocol < 2) throw new Error('EXTENSION_UPDATE_REQUIRED: Chrome is still running the old extension. Reload Mixamo Chrome MCP in chrome://extensions, refresh the Mixamo page, then connect again. No transfer submitted.');
+    if (['download', 'download_status', 'open_upload', 'upload_status'].includes(action) && peerProtocol < 3) throw new Error('EXTENSION_UPDATE_REQUIRED: automatic transfers need extension 0.3.0. Reload Mixamo Chrome MCP in chrome://extensions, refresh the Mixamo page, then connect again. No transfer submitted.');
     if (busy) throw new Error('BUSY: another operation is running; wait for it to finish.');
     busy = true;
     const id = String(++sequence);
@@ -41,7 +41,7 @@ export function createBridge(settings = config()) {
     if (req.headers.origin || !authorized(req.headers.authorization)) { res.writeHead(403).end(); return; }
     res.setHeader('Content-Type', 'application/json');
     if (req.method === 'GET' && req.url === '/health') {
-      res.end(JSON.stringify({ service: 'mixamo-chrome-mcp', version: '0.2.3', connected: Boolean(peer), extension_version: peerVersion, protocol_version: peerProtocol, transfers_supported: Boolean(peer) && peerProtocol >= 2, busy })); return;
+      res.end(JSON.stringify({ service: 'mixamo-chrome-mcp', version: '0.3.0', connected: Boolean(peer), extension_version: peerVersion, protocol_version: peerProtocol, transfers_supported: Boolean(peer) && peerProtocol >= 3, busy })); return;
     }
     if (req.method !== 'POST' || req.url !== '/call') { res.writeHead(404).end(); return; }
     try {
@@ -67,7 +67,7 @@ export function createBridge(settings = config()) {
           if (message.type !== 'hello' || !authorized(`Bearer ${message.token}`) || peer) { ws.close(1008, 'Authentication failed or already connected'); return; }
           authenticated = true; clearTimeout(authTimer); peer = ws;
           peerVersion = typeof message.extension_version === 'string' ? message.extension_version.slice(0,32) : 'legacy';
-          peerProtocol = message.protocol_version === 2 ? 2 : 0;
+          peerProtocol = [2,3].includes(message.protocol_version) ? message.protocol_version : 0;
           ws.send(JSON.stringify({ type: 'ready' })); return;
         }
         if (message.type === 'ping') { ws.send(JSON.stringify({ type: 'pong' })); return; }

@@ -7,13 +7,13 @@ const downloadsReady = chrome.storage.session.get('downloadJobs').then(saved => 
 });
 async function saveJobs() { await chrome.storage.session.set({ downloadJobs: [...jobs.values()] }); }
 function publicJob(job) {
-  const { options, ...result } = job;
-  return { ...result, options, note: job.state === 'awaiting_user_confirmation' ? 'Settings prepared. Click Download once in the Mixamo page; MCP has not submitted the export.' : job.state === 'unconfirmed' ? 'No matched download receipt. Inspect Chrome before any resubmission.' : 'Downloads use Chrome’s configured destination. Avoid simultaneous manual Mixamo downloads; matching uses referrer, file type and start time.' };
+  const { options, return_url, tab_id, ...result } = job;
+  return { ...result, options, note: job.state === 'unconfirmed' ? 'No confirmed receipt; inspect the original job before resubmitting.' : 'Automatic export. Chrome downloads API saves into Mixamo/ under its download directory. Poll the original request_id until complete. Browser security warnings are never accepted automatically.' };
 }
 async function pageCommand(action, args = {}) {
   if (['download', 'open_upload', 'upload_status'].includes(action)) {
     const probe = await chrome.tabs.sendMessage(tabId, { kind: 'mixamo-mcp-command', action: 'status', args: {} });
-    if (probe?.result?.content_protocol !== 2) throw new Error('PAGE_REFRESH_REQUIRED: refresh the Mixamo page to load the updated content script, then reconnect. No transfer submitted.');
+    if (probe?.result?.content_protocol !== 3) throw new Error('PAGE_REFRESH_REQUIRED: refresh the Mixamo page to load the updated content script, then reconnect. No transfer submitted.');
   }
   const response = await chrome.tabs.sendMessage(tabId, { kind: 'mixamo-mcp-command', action, args });
   if (!response?.ok) throw new Error(response?.error || 'Content script unavailable; reload the Mixamo tab and reconnect.');
@@ -21,16 +21,49 @@ async function pageCommand(action, args = {}) {
 }
 chrome.downloads.onCreated.addListener(async item => {
   await downloadsReady;
-  const candidates = [...jobs.values()].filter(job => MixamoDownloads.matches(job, item));
+  const candidates = [...jobs.values()].filter(job => job.mode !== 'automatic' && MixamoDownloads.matches(job, item));
   if (candidates.length !== 1) return;
   const job = candidates[0]; jobs.set(job.request_id, MixamoDownloads.receipt(job, item)); await saveJobs();
+});
+async function captureExport(details) {
+  // Watch only the bound tab and the exact vendor export host/path. The signed
+  // URL stays inside this callback and is never logged, persisted or sent to MCP.
+  if (details.frameId !== 0 || details.tabId !== tabId) return;
+  const target = MixamoDownloads.exportTarget(details.url);
+  if (!target) return;
+  await downloadsReady;
+  const candidates = [...jobs.values()].filter(job => job.mode === 'automatic' && job.tab_id === details.tabId &&
+    ['submitting','awaiting_export'].includes(job.state) && Date.now() - job.started_at < 180000);
+  if (candidates.length !== 1) return;
+  const job = candidates[0];
+  const expected = job.options.format === 'collada' ? ['dae','zip'] : ['fbx','zip'];
+  if (!expected.includes(target.extension)) return;
+  job.state = 'starting_download';
+  await saveJobs(); // Claim before calling Chrome, including across worker restarts.
+  try {
+    // Restore the selected Mixamo page instead of navigating the whole tab to a
+    // binary attachment. This is normal tab navigation, not a network rule.
+    await chrome.tabs.update(details.tabId, { url: job.return_url });
+    const id = await chrome.downloads.download({ url: details.url, filename: `Mixamo/${target.filename}`, conflictAction: 'uniquify', saveAs: false });
+    if (!Number.isInteger(id)) throw new Error('No download id');
+    job.download_id = id; job.state = 'downloading';
+    job.filename = `Mixamo/${target.filename}`;
+    delete job.error;
+  } catch {
+    job.state = 'unconfirmed';
+    job.error = 'Chrome could not confirm the download start. Inspect this original job; no automatic retry.';
+  }
+  await saveJobs();
+}
+chrome.webNavigation.onBeforeNavigate.addListener(details => { captureExport(details).catch(() => {}); }, {
+  url: [{ schemes: ['https'], hostEquals: 'mixamo-storage-prod.s3.us-west-2.amazonaws.com', pathPrefix: '/system/tmp/export_' }]
 });
 async function transferCommand(action, args) {
   await downloadsReady;
   if (action === 'download_status') {
     const job = jobs.get(args.request_id);
     if (!job) throw new Error('Unknown request_id; do not create a replacement export to recover it.');
-    if (job.download_id === null) {
+    if (job.download_id === null && job.mode !== 'automatic') {
       const recent = await chrome.downloads.search({ startedAfter: new Date(job.started_at).toISOString(), limit: 100 });
       const candidates = recent.filter(item => MixamoDownloads.matches(job, item));
       if (candidates.length === 1) jobs.set(job.request_id, MixamoDownloads.receipt(job, candidates[0]));
@@ -41,7 +74,7 @@ async function transferCommand(action, args) {
       const [item] = await chrome.downloads.search({ id: active.download_id });
       if (item) jobs.set(active.request_id, MixamoDownloads.receipt(active, item));
       else { active.state = 'receipt_missing'; }
-    } else if (active.state !== 'awaiting_user_confirmation' && Date.now() - active.started_at > 180000) active.state = 'unconfirmed';
+    } else if (Date.now() - active.started_at > 180000) active.state = 'unconfirmed';
     await saveJobs(); return publicJob(jobs.get(job.request_id));
   }
   if (action !== 'download') return pageCommand(action, args);
@@ -51,16 +84,18 @@ async function transferCommand(action, args) {
     if (!MixamoDownloads.sameOptions(existing.options, args)) throw new Error('request_id already belongs to different download options.');
     return publicJob(existing);
   }
-  if ([...jobs.values()].some(job => ['submitting','awaiting_user_confirmation','awaiting_download','downloading'].includes(job.state))) throw new Error('An export is already active or awaiting your click. Check its original request_id first.');
+  if ([...jobs.values()].some(job => ['submitting','awaiting_user_confirmation','awaiting_download','awaiting_export','starting_download','downloading'].includes(job.state))) throw new Error('An export is already active. Check its original request_id first.');
   if (jobs.size >= 100) throw new Error('Download session history is full. Restart Chrome after checking all original jobs.');
   const probe = await pageCommand('status');
-  if (probe.content_protocol !== 2) throw new Error('PAGE_REFRESH_REQUIRED: refresh the Mixamo page then reconnect. No transfer submitted.');
-  const job = { request_id: args.request_id, options: args, started_at: Date.now(), download_id: null, state: 'submitting' };
+  if (probe.content_protocol !== 3) throw new Error('PAGE_REFRESH_REQUIRED: refresh the Mixamo page then reconnect. No transfer submitted.');
+  const currentTab = await chrome.tabs.get(tabId);
+  if (!mixamoURL(currentTab.url)) throw new Error('Open the intended Mixamo tab first.');
+  const job = { request_id: args.request_id, options: args, started_at: Date.now(), download_id: null, state: 'submitting', mode: 'automatic', tab_id: tabId, return_url: currentTab.url };
   jobs.set(job.request_id, job); await saveJobs();
   try {
     const prepared = await pageCommand(action, args);
     const current = jobs.get(job.request_id);
-    if (current.state === 'submitting') current.state = prepared.awaiting_user_confirmation ? 'awaiting_user_confirmation' : 'unconfirmed';
+    if (current.state === 'submitting') current.state = prepared.submitted ? 'awaiting_export' : 'unconfirmed';
   } catch (error) {
     const current = jobs.get(job.request_id);
     if (current.download_id === null) { current.state = 'unconfirmed'; current.error = 'Submission not confirmed. Inspect the Mixamo tab; never automatically replay.'; }
@@ -87,7 +122,7 @@ async function connect() {
     if (!mixamoURL(tab.url)) throw new Error('The connected tab is no longer on Mixamo.');
     const ws = new WebSocket(`ws://127.0.0.1:${settings.port}/bridge`);
     socket = ws; status = 'connecting';
-    ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', token: settings.token, extension_version: chrome.runtime.getManifest().version, protocol_version: 2 }));
+    ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', token: settings.token, extension_version: chrome.runtime.getManifest().version, protocol_version: 3 }));
     ws.onmessage = async event => {
       let message;
       try { message = JSON.parse(event.data); } catch { return; }
@@ -118,17 +153,6 @@ async function connect() {
   } catch (error) { status = error.message; }
 }
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  if (message.kind === 'mixamo-download-confirmed') {
-    if (sender.id !== chrome.runtime.id || sender.tab?.id !== tabId || !mixamoURL(sender.url)) return;
-    (async () => {
-      await downloadsReady;
-      const job = jobs.get(message.request_id);
-      if (!job || job.state !== 'awaiting_user_confirmation') return;
-      job.started_at = Date.now(); job.state = 'awaiting_download';
-      await saveJobs(); respond({ ok: true });
-    })();
-    return true;
-  }
   if (sender.id !== chrome.runtime.id || sender.tab) return;
   if (message.kind === 'state') { respond({ status, tabId, extension_version: chrome.runtime.getManifest().version }); return; }
   if (message.kind === 'disconnect') {

@@ -4,21 +4,41 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const source = readFileSync(new URL('../extension/background.js', import.meta.url),'utf8');
 const helper = readFileSync(new URL('../extension/downloads.js', import.meta.url),'utf8');
-test('background records jobs before submission, replays do not click again, and status reads completion',async()=>{
- let calls=0;
+function harness({failDownload=false}={}) {
+ let calls=0, downloadCalls=0;
  let records=[];
+ let nav;
+ let downloadArgs;
  const sandbox={console,URL,Date,Map,Number,JSON,String,Boolean,RegExp,Error,setTimeout,clearTimeout,setInterval,clearInterval,
- chrome:{storage:{session:{get:async()=>({}),set:async()=>{},remove:async()=>{}}},runtime:{onMessage:{addListener(){}}},tabs:{onRemoved:{addListener(){}},sendMessage:async(id,message)=>{if(message.action==='status') return {ok:true,result:{content_protocol:2}};calls++;return {ok:true,result:{submitted:false,awaiting_user_confirmation:true}};}},downloads:{onCreated:{addListener(){}},search:async query=>query.id?records.filter(x=>x.id===query.id):records}},
+ chrome:{storage:{session:{get:async()=>({}),set:async()=>{},remove:async()=>{}}},runtime:{onMessage:{addListener(){}}},
+ tabs:{get:async()=>({url:'https://www.mixamo.com/#/?query=running'}),update:async()=>({}),onRemoved:{addListener(){}},sendMessage:async(id,message)=>{if(message.action==='status') return {ok:true,result:{content_protocol:3}};calls++;return {ok:true,result:{submitted:true}};}},
+ webNavigation:{onBeforeNavigate:{addListener(fn){nav=fn;}}},
+ downloads:{onCreated:{addListener(){}},download:async args=>{downloadCalls++;downloadArgs=args;if(failDownload)throw new Error('do not leak signed URL');return 71;},search:async query=>query.id?records.filter(x=>x.id===query.id):records}},
  importScripts(){},MIXAMO_BRIDGE_CONFIG:{port:18767,token:'test'}};
- const ctx=vm.createContext(sandbox);vm.runInContext(helper,ctx);vm.runInContext(source,ctx);
- const call=(action,args)=>{ctx.action=action;ctx.args=args;return vm.runInContext('transferCommand(action,args)',ctx);};
- const args={request_id:'export-test-001',format:'fbx_unity',skin:true,fps:30,keyframe_reduction:'none'};
- const first=await call('download',args); assert.equal(first.state,'awaiting_user_confirmation');assert.equal(calls,1);
- await call('download',args);assert.equal(calls,1);
- await assert.rejects(call('download',{...args,fps:60}),/different/);
- await assert.rejects(call('download',{...args,request_id:'export-test-002'}),/active/);
- records=[{id:71,startTime:new Date(first.started_at+100).toISOString(),referrer:'https://www.mixamo.com/',filename:'Running.fbx',state:'complete',bytesReceived:500,totalBytes:500,exists:true}];
- assert.equal((await call('download_status',{request_id:args.request_id})).state,'awaiting_user_confirmation');
- vm.runInContext("jobs.get('export-test-001').state = 'awaiting_download'",ctx);
- const status=await call('download_status',{request_id:args.request_id});assert.equal(status.state,'complete');assert.equal(status.download_id,71);
+ const ctx=vm.createContext(sandbox);vm.runInContext(helper,ctx);vm.runInContext(source,ctx);vm.runInContext('tabId=7',ctx);
+ return {ctx,call(action,args){ctx.action=action;ctx.args=args;return vm.runInContext('transferCommand(action,args)',ctx);},capture(details){ctx.details=details;return vm.runInContext('captureExport(details)',ctx);},get calls(){return calls;},get downloadCalls(){return downloadCalls;},get downloadArgs(){return downloadArgs;},set records(value){records=value;}};
+}
+const args={request_id:'export-test-001',format:'fbx_unity',skin:true,fps:30,keyframe_reduction:'none'};
+const url='https://mixamo-storage-prod.s3.us-west-2.amazonaws.com/system/tmp/export_12345678-1234-1234-1234-123456789abc.fbx?response-content-disposition=attachment%3B%20filename%3D%22X%20Bot%40Running.fbx%22&X-Amz-Signature=test-secret&X-Amz-Expires=300';
+test('automatic job submits once, captures exact bound export and polls returned download ID',async()=>{
+ const h=harness();
+ const first=await h.call('download',args);assert.equal(first.state,'awaiting_export');assert.equal(h.calls,1);
+ await h.call('download',args);assert.equal(h.calls,1);
+ await assert.rejects(h.call('download',{...args,fps:60}),/different/);
+ await assert.rejects(h.call('download',{...args,request_id:'export-test-002'}),/active/);
+ await h.capture({tabId:8,frameId:0,url});await h.capture({tabId:7,frameId:1,url});
+ await h.capture({tabId:7,frameId:0,url:'https://evil.test/model.fbx'});assert.equal(h.downloadCalls,0);
+ await h.capture({tabId:7,frameId:0,url});await h.capture({tabId:7,frameId:0,url});
+ assert.equal(h.downloadCalls,1);assert.equal(h.downloadArgs.filename,'Mixamo/X Bot@Running.fbx');assert.equal(h.downloadArgs.saveAs,false);
+ h.records=[{id:71,state:'complete',filename:'Downloads/Mixamo/X Bot@Running.fbx',bytesReceived:500,totalBytes:500,exists:true,danger:'safe'}];
+ const status=await h.call('download_status',{request_id:args.request_id});
+ assert.equal(status.state,'complete');assert.equal(status.download_id,71);
+ assert.equal(JSON.stringify(status).includes('test-secret'),false);assert.equal(status.return_url,undefined);
+});
+test('failed download initiation stays uncertain and does not replay or leak signed URL',async()=>{
+ const h=harness({failDownload:true});await h.call('download',args);
+ await h.capture({tabId:7,frameId:0,url});
+ const status=await h.call('download_status',{request_id:args.request_id});assert.equal(status.state,'unconfirmed');
+ assert.equal(JSON.stringify(status).includes('test-secret'),false);
+ await h.call('download',args);await h.capture({tabId:7,frameId:0,url});assert.equal(h.downloadCalls,1);
 });

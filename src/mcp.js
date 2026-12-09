@@ -28,7 +28,7 @@ async function ensureBridge() {
   throw new Error('Cannot start the local bridge; run npm run bridge to see the error.');
 }
 await ensureBridge();
-const mcp = new McpServer({ name: 'mixamo-chrome-mcp', version: '0.2.3' });
+const mcp = new McpServer({ name: 'mixamo-chrome-mcp', version: '0.3.0' });
 function tool(name, description, schema, action, readOnly = true) {
   mcp.registerTool(name, { description, inputSchema: schema, annotations: { readOnlyHint: readOnly, destructiveHint: false, openWorldHint: true } }, async args => {
     try {
@@ -46,7 +46,7 @@ tool('mixamo_search_animations', 'Search the Mixamo animation catalog in the con
 tool('mixamo_select_animation', 'Select an animation ID from the current visible result page and wait for its controls.', { animation_id: z.string().regex(/^\d{1,20}$/) }, 'select', false);
 tool('mixamo_get_parameters', 'Read current animation controls, values and available limits.', {}, 'parameters');
 tool('mixamo_set_parameter', 'Change one current animation parameter. Uses live DOM limits and verifies the value afterward.', { name: z.string().min(1).max(80), value: z.union([z.boolean(), z.number().finite()]) }, 'set_parameter', false);
-tool('mixamo_download_animation', 'Prepare export settings for the current character/animation. DOES NOT CLICK THE FINAL DOWNLOAD BUTTON. The user must click Download once in the Mixamo page; then poll mixamo_download_status. Supply a stable request_id and reuse it after uncertain results. Never report preparation as export submission or completion. Avoid other Mixamo downloads until this job is matched.', {
+tool('mixamo_download_animation', 'Automatically export the current character/animation and save through Chrome downloads API into Mixamo/ under Chrome’s download directory. No final user click is required. Returns a job; poll mixamo_download_status until complete. Use a stable request_id; repeating it never resubmits. Uncertain jobs must be inspected before any replacement request. Browser security warnings are not accepted automatically.', {
   request_id: z.string().regex(/^[a-zA-Z0-9_-]{8,80}$/),
   format: z.enum(['fbx_unity', 'fbx', 'fbx_ascii', 'fbx_7.4', 'fbx_6.1', 'collada']).default('fbx_unity'),
   skin: z.boolean().default(true), fps: z.union([z.literal(24), z.literal(30), z.literal(60)]).default(30),
