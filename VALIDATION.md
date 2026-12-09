@@ -1,6 +1,27 @@
 # Validation status
 
-## 0.4.1 — live findings and fixes (custom export acceptance pending)
+## 0.4.1 — custom-character workflow accepted
+
+Live acceptance completed on 2026-12-09 using extension 0.4.1/protocol 4 and the original signed-in Chrome tab. The original unrigged procedural OBJ was uploaded, markers placed by MCP with symmetry, No Fingers (25) selected, and Mixamo automatic rigging accepted. Three different animations were then searched, selected, confirmed ready and exported through MCP without a user clicking Download. The final export paths used the uploaded-character storage layout now handled by 0.4.1.
+
+| Animation | Catalog ID | Skin | Chrome download ID | Bytes | Bones | Meshes | Animation curves |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Idle | 117780901 | Yes | 38 | 762,176 | 25 | 1 | 123 |
+| Running | 117600901 | No | 39 | 141,424 | 25 | 0 | 123 |
+| Jump | 117730901 | No | 40 | 206,368 | 25 | 0 | 123 |
+
+All three receipts reported complete, exists true, danger safe and no error. Each binary FBX was parsed locally (version 7700), contained one animation stack, and had an identical bone-name/parent-hierarchy signature. Idle included a mesh, skin deformer and 22 weighted clusters; animation-only Running and Jump correctly omitted mesh and skin data. Repeating each stable request returned the same completed download ID without a second export. The read-only inspection utility is included as scripts/inspect-fbx.py. These structural checks do not establish Unity import or animation blending correctness.
+
+Further live checks switched Pan, Zoom and Rotate modes, toggled Follow Camera on/off, invoked camera reset, and independently read back/restored Mirror, Overdrive and both Trim endpoints on the custom Jump animation. These check UI state, not camera movement geometry.
+
+Paused frame seeking also passed live verification: set frame 10, then a separate MCP read returned frame 10 and playing false. The updated animation readiness check worked for the three selected motions. A first selection attempt timed out while Chrome was occluded; bringing the existing Chrome window forward using desktop automation allowed its WebGL preview to finish. Export preparation can exceed the short diagnostic loop's initial 48-second wait; continued polling of the same original job confirmed completion. Keep Chrome awake and the connected tab active for preview/rigging. No browser security setting was changed.
+
+The previous 0.4.0 custom export was explicitly inspected: its path was unsupported by that version, no Chrome downloads API call was made for it, and no matching local output existed. After extension reload cleared session history, the known failed attempt was recovered under its original request ID, with the corrected Idle selection and updated path handling; it was not retried under a replacement ID or assigned a misleading receipt.
+
+Current code checks: 21 Node tests and syntax checks pass; dependency audit previously reported zero vulnerabilities with unchanged dependencies. The local MCP client lists 19 tools. Full real-model workflow evidence now covers upload, markers, rigging, selection, parameters, preview and automatic file saving. Arbitrary-model quality, every file-format/FPS combination, all camera/orientation buttons, Unity integration and cross-platform operation are not claimed as validated. No model files, pairing tokens, account paths, signed URLs or private screenshots are included in the public repository.
+
+
+## 0.4.1 — historical findings before final export acceptance
 
 On 2026-12-09 the installed extension advertised 0.4.0/protocol 4. Real MCP calls verified character catalog search and switching from X Bot to Y Bot; animation search pages 1 and 2; trim endpoint changes, independent readback and restoration; pause/play state, skeleton toggling and screenshots. Seeking a frame revealed that Mixamo resumes playback after committing the frame field. Version 0.4.1 pauses again after commit and waits for a stationary frame; live confirmation of that fix requires extension reload.
 
