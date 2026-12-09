@@ -34,11 +34,57 @@
     return { origin: location.origin, route: location.hash, logged_in: isLoggedIn(), character: text(document.querySelector('.product-nav h2 strong')) || text(document.querySelector('.product-nav h2')), selected_animation: selected, parameters: parameters(), visible_animation_count: cards().length };
   }
   function signature() { return JSON.stringify(cards().map(card => card.id)); }
+  function uploadState() {
+    const modal = document.querySelector('.autorig-modal');
+    if (!modal) return { dialog_open: false, state: 'no_upload_dialog', character: state().character, note: 'No upload completion can be inferred from a closed dialog.' };
+    const message = text(modal);
+    const progress = modal.querySelector('[aria-valuenow]');
+    const value = progress?.getAttribute('aria-valuenow');
+    return { dialog_open: true, state: /place.*marker|chin|wrists|elbows|knees|groin/i.test(message) ? 'needs_markers' : /review/i.test(message) ? 'review_required' : /error|unable|failed/i.test(message) ? 'error' : /uploading|processing|rigging/i.test(message) ? 'processing' : 'awaiting_file_or_input', progress: value === null || value === undefined ? null : Number(value), message: message.slice(0, 2200) };
+  }
   async function execute(action, args = {}) {
     if (action === 'status') return state();
     requireLogin();
     if (action === 'list') return { items: cards(), pagination: text(document.querySelector('.search-description')), route: location.hash };
     if (action === 'parameters') return parameters();
+    if (action === 'upload_status') return uploadState();
+    if (action === 'open_upload') {
+      if (document.querySelector('.asset-download-modal')) throw new Error('Close the download dialog before opening upload.');
+      if (!document.querySelector('.autorig-modal')) {
+        const button = [...document.querySelectorAll('button')].find(el => /^upload character$/i.test(text(el)));
+        if (!button || button.disabled) throw new Error('Upload Character button is unavailable.');
+        button.click();
+        await until(() => document.querySelector('.autorig-modal'), 'UPLOAD_DIALOG_TIMEOUT: inspect the tab.');
+      }
+      return { ...uploadState(), next_step: 'Choose the intended model file in Chrome. Joint markers and review are manual.' };
+    }
+    if (action === 'download') {
+      if (document.querySelector('.autorig-modal')) throw new Error('Finish or close the character upload dialog first.');
+      const formats = { fbx_unity: 'fbx7_unity', fbx: 'fbx7_2019', fbx_ascii: 'fbx7_2019_ascii', 'fbx_7.4': 'fbx7_2014', 'fbx_6.1': 'fbx6', collada: 'dae_mixamo' };
+      const reduction = { none: '0', uniform: '1', 'non-uniform': '2' };
+      if (!Object.hasOwn(formats, args.format) || !Object.hasOwn(reduction, args.keyframe_reduction) || typeof args.skin !== 'boolean' || ![24,30,60].includes(args.fps)) throw new Error('Invalid download options.');
+      if (!document.querySelector('.asset-download-modal')) {
+        const button = [...document.querySelectorAll('.sidebar-header button')].find(el => /^download$/i.test(text(el)));
+        if (!button || button.disabled) throw new Error('Download button is unavailable.');
+        button.click();
+        await until(() => document.querySelector('.asset-download-modal'), 'DOWNLOAD_DIALOG_TIMEOUT: inspect the tab.');
+      }
+      const modal = document.querySelector('.asset-download-modal');
+      const selects = [...modal.querySelectorAll('select')];
+      const values = [formats[args.format], String(args.skin), String(args.fps), reduction[args.keyframe_reduction]];
+      if (selects.length !== 4) throw new Error('Download controls changed; no export submitted.');
+      for (let i=0; i<values.length; i++) {
+        const select = selects[i];
+        if (![...select.options].some(option => option.value === values[i])) throw new Error('Requested download option is unavailable.');
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, values[i]);
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      if (!selects.every((select,i) => select.value === values[i])) throw new Error('Download settings could not be verified.');
+      const button = modal.querySelector('.modal-footer button.btn-primary');
+      if (!button || button.disabled || !/^download$/i.test(text(button))) throw new Error('Download confirmation unavailable; no export submitted.');
+      button.click();
+      return { submitted: true, options: args, note: 'Export requested. Poll the original job for actual Chrome download completion.' };
+    }
     if (action === 'search') {
       if (typeof args.query !== 'string' || args.query.length > 120) throw new Error('Invalid search query');
       const query = args.query.trim();

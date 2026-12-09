@@ -27,3 +27,7 @@ Increased panel width to 400px and readable type sizes: 22px state heading, 14px
 ## Extension UI 0.1.3
 
 Implemented the user-approved compact concept: 320px wide and about 235px tall with details collapsed. Removed the large status card and onboarding steps; kept a single status line, short description, connect/disconnect actions and expandable diagnostics. Inspected the actual popup files in a browser with a mock Chrome runtime: dimensions matched, details expanded, connect updated the status, and disconnect cleared the tab ID and disabled its button. Syntax checks passed and extension-local was regenerated. Applying this update to an already loaded Chrome extension still requires a manual reload.
+
+## Transfers 0.2.0
+
+Live Mixamo download options were inspected: FBX for Unity, skin, frame rate and keyframe reduction matched the implementation. Ten local tests passed, including synthetic export option application, upload marker-state detection, safe receipt matching and the background job lifecycle (duplicate-ID replay, conflicting options, active-job exclusion and completion readback). New tools have not yet been exercised against a reloaded real extension. No successful file download or model upload is claimed for this version.

@@ -4,7 +4,7 @@
 
 Connect an **already signed-in Mixamo tab in your normal Chrome browser** to an MCP client. This independent project uses a small Manifest V3 extension and a loopback-only Node.js bridge. It does not launch an automated login browser, extract cookies, or use Adobe's private API.
 
-**Experimental, not an Adobe product.** Mixamo's webpage can change. This MVP handles catalog browsing and animation controls. Character upload, auto-rig markers, and FBX downloads are not implemented yet; use the Mixamo page for those operations.
+**Experimental, not an Adobe product.** Mixamo's webpage can change. This prototype handles catalog browsing, animation controls, download submission/status, and assisted character upload. The new 0.2.0 transfer tools have passed synthetic tests; live transfer verification is pending an extension reload. Auto-rig markers and file selection remain manual.
 
 Live Windows verification passed on 2026-12-09: existing login reuse, search, selection, parameter reads, and checkbox/numeric edits with readback. See [VALIDATION.md](VALIDATION.md) for evidence and limits.
 
@@ -48,6 +48,10 @@ The bridge is a background process independent of an MCP session. Disconnect in 
 | `mixamo_select_animation` | Select a visible result ID and await controls |
 | `mixamo_get_parameters` | Read values, types and DOM-provided limits |
 | `mixamo_set_parameter` | Change and verify one checkbox/numeric control |
+| `mixamo_download_animation` | Submit an export with a stable request ID |
+| `mixamo_download_status` | Inspect the original job and matched Chrome download |
+| `mixamo_open_character_upload` | Open the dialog for manual file selection |
+| `mixamo_upload_status` | Read processing/marker/review prompts |
 
 Trim endpoints are read-only because two inputs share their name. A reported parameter change verifies the DOM control value; it does not prove the rendered animation has recomputed. Search/selection timeouts are explicit: inspect the page rather than blindly retrying a write. Account login, CAPTCHA, and Google sign-in are always handled normally by you in Chrome.
 
@@ -72,3 +76,15 @@ Tests cover bridge authentication, origin rejection, message correlation, discon
 ## License
 
 MIT for this original implementation. Mixamo and Adobe are trademarks of Adobe; their website and assets are not part of this repository. You are responsible for following the service's terms and the licenses of models/animations you use.
+
+## Transfers (0.2.0, live verification pending)
+
+Reload the generated extension and grant Chrome's added `downloads` permission. Reload the Mixamo page too, then reconnect, so it uses the new content script. Restart existing MCP clients to load the new tools.
+
+Pass a stable `request_id` to `mixamo_download_animation`, for example `running-unity-export-001`, with `format: "fbx_unity"`, `skin: true`, `fps: 30`, `keyframe_reduction: "none"`. Poll `mixamo_download_status` using that same ID. Reusing it does not click Download again; different options on that ID are rejected. Chrome saves to its configured download location (or displays its normal Save As prompt). Completion reports a Chrome download ID, filename, state and received bytes, not FBX content validity. No download URLs or signed query strings are returned.
+
+Matching uses the exact Mixamo referrer host, supported file extension, and a three-minute start window. Do not initiate other manual Mixamo downloads during this period. If the browser omits the referrer, there are multiple candidates, or submission is uncertain, inspect Chrome manually; the server does not replay automatically. Unconfirmed jobs block additional exports for the current Chrome session. Job records persist across extension service worker restarts in session storage, not across browser restarts. Do not use a browser restart as evidence that an uncertain export failed.
+
+`mixamo_open_character_upload` opens the normal upload dialog without reading or transmitting any local file. Choose the intended FBX/OBJ/ZIP yourself in Chrome, then inspect `mixamo_upload_status`. Marker placement and review stay manual. Dialog disappearance is not an upload-success claim.
+
+The downloads permission technically permits Chrome download metadata access; this implementation queries only the time window or specific ID of an initiated export and only exposes matched Mixamo records.

@@ -45,3 +45,30 @@ test('checks live bounds and rejects ambiguous controls, then verifies changes',
     assert.equal(dom.window.document.querySelector('[name=overdrive]').value, '60');
   } finally { dom.window.close(); }
 });
+
+test('download validates every option before clicking once and reports submission only', async () => {
+  const modal = `<div class="asset-download-modal"><select><option value="fbx7_2019">FBX</option><option value="fbx7_unity">Unity</option></select><select><option value="true">With skin</option><option value="false">No skin</option></select><select><option value="24">24</option><option value="30">30</option></select><select><option value="0">none</option><option value="1">uniform</option></select><div class="modal-footer"><button class="btn-primary">Download</button></div></div>`;
+  const { dom, call } = page(fixture + modal);
+  let clicks = 0;
+  dom.window.document.querySelector('button').onclick = () => clicks++;
+  const args = { format: 'fbx_unity', skin: false, fps: 30, keyframe_reduction: 'none' };
+  try {
+    assert.equal((await call('download', { ...args, fps: 999 })).ok, false);
+    assert.equal(clicks, 0);
+    const result = await call('download', args);
+    assert.equal(result.result.submitted, true);
+    assert.equal(result.result.complete, undefined);
+    assert.equal(clicks, 1);
+    assert.deepEqual([...dom.window.document.querySelectorAll('select')].map(x=>x.value), ['fbx7_unity','false','30','0']);
+  } finally { dom.window.close(); }
+});
+
+test('upload distinguishes manual marker input and does not infer success from closed dialog', async () => {
+  const { dom, call } = page(fixture + '<div class="autorig-modal">Place markers on chin, wrists and knees.</div>');
+  try {
+    assert.equal((await call('upload_status')).result.state, 'needs_markers');
+    assert.match((await call('open_upload')).result.next_step, /manual/);
+    dom.window.document.querySelector('.autorig-modal').remove();
+    assert.equal((await call('upload_status')).result.state, 'no_upload_dialog');
+  } finally { dom.window.close(); }
+});

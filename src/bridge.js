@@ -4,7 +4,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
 
-const ACTIONS = new Set(['status', 'list', 'search', 'select', 'parameters', 'set_parameter']);
+const ACTIONS = new Set(['status', 'list', 'search', 'select', 'parameters', 'set_parameter', 'download', 'download_status', 'open_upload', 'upload_status']);
 export function createBridge(settings = config()) {
   let peer = null;
   let sequence = 0;
@@ -38,7 +38,7 @@ export function createBridge(settings = config()) {
     if (req.headers.origin || !authorized(req.headers.authorization)) { res.writeHead(403).end(); return; }
     res.setHeader('Content-Type', 'application/json');
     if (req.method === 'GET' && req.url === '/health') {
-      res.end(JSON.stringify({ service: 'mixamo-chrome-mcp', version: '0.1.0', connected: Boolean(peer), busy })); return;
+      res.end(JSON.stringify({ service: 'mixamo-chrome-mcp', version: '0.2.0', connected: Boolean(peer), busy })); return;
     }
     if (req.method !== 'POST' || req.url !== '/call') { res.writeHead(404).end(); return; }
     try {

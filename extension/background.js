@@ -1,5 +1,66 @@
 importScripts('config.js');
+importScripts('downloads.js');
 const settings = globalThis.MIXAMO_BRIDGE_CONFIG;
+const jobs = new Map();
+const downloadsReady = chrome.storage.session.get('downloadJobs').then(saved => {
+  for (const job of saved.downloadJobs || []) jobs.set(job.request_id, job);
+});
+async function saveJobs() { await chrome.storage.session.set({ downloadJobs: [...jobs.values()] }); }
+function publicJob(job) {
+  const { options, ...result } = job;
+  return { ...result, options, note: job.state === 'unconfirmed' ? 'No matched download receipt. Inspect Chrome before any resubmission.' : 'Downloads use Chrome’s configured destination. Avoid simultaneous manual Mixamo downloads; matching uses referrer, file type and start time.' };
+}
+async function pageCommand(action, args = {}) {
+  const response = await chrome.tabs.sendMessage(tabId, { kind: 'mixamo-mcp-command', action, args });
+  if (!response?.ok) throw new Error(response?.error || 'Content script unavailable; reload the Mixamo tab and reconnect.');
+  return response.result;
+}
+chrome.downloads.onCreated.addListener(async item => {
+  await downloadsReady;
+  const candidates = [...jobs.values()].filter(job => MixamoDownloads.matches(job, item));
+  if (candidates.length !== 1) return;
+  const job = candidates[0]; jobs.set(job.request_id, MixamoDownloads.receipt(job, item)); await saveJobs();
+});
+async function transferCommand(action, args) {
+  await downloadsReady;
+  if (action === 'download_status') {
+    const job = jobs.get(args.request_id);
+    if (!job) throw new Error('Unknown request_id; do not create a replacement export to recover it.');
+    if (job.download_id === null) {
+      const recent = await chrome.downloads.search({ startedAfter: new Date(job.started_at).toISOString(), limit: 100 });
+      const candidates = recent.filter(item => MixamoDownloads.matches(job, item));
+      if (candidates.length === 1) jobs.set(job.request_id, MixamoDownloads.receipt(job, candidates[0]));
+      else if (candidates.length > 1) { job.state = 'unconfirmed'; job.error = 'Multiple Mixamo downloads matched; inspect Chrome manually.'; }
+    }
+    const active = jobs.get(args.request_id);
+    if (active.download_id !== null) {
+      const [item] = await chrome.downloads.search({ id: active.download_id });
+      if (item) jobs.set(active.request_id, MixamoDownloads.receipt(active, item));
+      else { active.state = 'receipt_missing'; }
+    } else if (Date.now() - active.started_at > 180000) active.state = 'unconfirmed';
+    await saveJobs(); return publicJob(jobs.get(job.request_id));
+  }
+  if (action !== 'download') return pageCommand(action, args);
+  if (!/^[a-zA-Z0-9_-]{8,80}$/.test(args.request_id || '')) throw new Error('Invalid request_id');
+  const existing = jobs.get(args.request_id);
+  if (existing) {
+    if (!MixamoDownloads.sameOptions(existing.options, args)) throw new Error('request_id already belongs to different download options.');
+    return publicJob(existing);
+  }
+  if ([...jobs.values()].some(job => ['submitting','awaiting_download','downloading','unconfirmed'].includes(job.state))) throw new Error('An export is already active or unconfirmed. Check its original request_id before submitting another.');
+  if (jobs.size >= 100) throw new Error('Download session history is full. Restart Chrome after checking all original jobs.');
+  const job = { request_id: args.request_id, options: args, started_at: Date.now(), download_id: null, state: 'submitting' };
+  jobs.set(job.request_id, job); await saveJobs();
+  try {
+    await pageCommand(action, args);
+    const current = jobs.get(job.request_id);
+    if (current.state === 'submitting') current.state = 'awaiting_download';
+  } catch (error) {
+    const current = jobs.get(job.request_id);
+    if (current.download_id === null) { current.state = 'unconfirmed'; current.error = 'Submission not confirmed. Inspect the Mixamo tab; never automatically replay.'; }
+  }
+  await saveJobs(); return publicJob(jobs.get(job.request_id));
+}
 let socket = null;
 let tabId = null;
 let heartbeat = null;
@@ -33,9 +94,8 @@ async function connect() {
       try {
         const tab = await chrome.tabs.get(tabId);
         if (!mixamoURL(tab.url)) throw new Error('Connected tab left Mixamo; reconnect on the intended tab.');
-        const response = await chrome.tabs.sendMessage(tabId, { kind: 'mixamo-mcp-command', action: message.action, args: message.args });
-        if (!response?.ok) throw new Error(response?.error || 'Content script unavailable; click Connect again.');
-        ws.send(JSON.stringify({ id: message.id, ok: true, result: response.result }));
+        const result = await transferCommand(message.action, message.args || {});
+        ws.send(JSON.stringify({ id: message.id, ok: true, result }));
       } catch (error) { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ id: message.id, ok: false, error: error.message })); }
     };
     ws.onerror = () => { status = 'bridge unavailable'; };

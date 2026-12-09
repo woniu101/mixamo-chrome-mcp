@@ -28,7 +28,7 @@ async function ensureBridge() {
   throw new Error('Cannot start the local bridge; run npm run bridge to see the error.');
 }
 await ensureBridge();
-const mcp = new McpServer({ name: 'mixamo-chrome-mcp', version: '0.1.0' });
+const mcp = new McpServer({ name: 'mixamo-chrome-mcp', version: '0.2.0' });
 function tool(name, description, schema, action, readOnly = true) {
   mcp.registerTool(name, { description, inputSchema: schema, annotations: { readOnlyHint: readOnly, destructiveHint: false, openWorldHint: true } }, async args => {
     try {
@@ -46,4 +46,13 @@ tool('mixamo_search_animations', 'Search the Mixamo animation catalog in the con
 tool('mixamo_select_animation', 'Select an animation ID from the current visible result page and wait for its controls.', { animation_id: z.string().regex(/^\d{1,20}$/) }, 'select', false);
 tool('mixamo_get_parameters', 'Read current animation controls, values and available limits.', {}, 'parameters');
 tool('mixamo_set_parameter', 'Change one current animation parameter. Uses live DOM limits and verifies the value afterward.', { name: z.string().min(1).max(80), value: z.union([z.boolean(), z.number().finite()]) }, 'set_parameter', false);
+tool('mixamo_download_animation', 'Submit one download of the current character/animation using Mixamo\'s visible UI. Supply a stable request_id (reuse it after uncertain results). Returns a job; poll mixamo_download_status. Saves through Chrome to its normal download directory; never implies completion on submission. Avoid other Mixamo downloads until this job is matched.', {
+  request_id: z.string().regex(/^[a-zA-Z0-9_-]{8,80}$/),
+  format: z.enum(['fbx_unity', 'fbx', 'fbx_ascii', 'fbx_7.4', 'fbx_6.1', 'collada']).default('fbx_unity'),
+  skin: z.boolean().default(true), fps: z.union([z.literal(24), z.literal(30), z.literal(60)]).default(30),
+  keyframe_reduction: z.enum(['none', 'uniform', 'non-uniform']).default('none')
+}, 'download', false);
+tool('mixamo_download_status', 'Read a download job by its original request_id. Only complete with a matched Chrome download ID is download completion. Unmatched receipts stay uncertain; never resubmit with a new ID automatically.', { request_id: z.string().regex(/^[a-zA-Z0-9_-]{8,80}$/) }, 'download_status');
+tool('mixamo_open_character_upload', 'Open Mixamo\'s upload dialog so the user can choose an FBX/OBJ/ZIP file in Chrome. Does not read local files or submit a model by itself. This version requires manual file selection and joint marker placement.', {}, 'open_upload', false);
+tool('mixamo_upload_status', 'Read the visible upload/auto-rig dialog, progress and marker/review prompts. Dialog disappearance is not proof that a character upload succeeded.', {}, 'upload_status');
 await mcp.connect(new StdioServerTransport());
