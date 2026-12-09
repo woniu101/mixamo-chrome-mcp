@@ -31,7 +31,12 @@
   }
   function state() {
     const selected = cards().find(card => card.selected) || null;
-    return { origin: location.origin, route: location.hash, logged_in: isLoggedIn(), character: text(document.querySelector('.product-nav h2 strong')) || text(document.querySelector('.product-nav h2')), selected_animation: selected, parameters: parameters(), visible_animation_count: cards().length };
+    return { origin: location.origin, route: location.hash, logged_in: isLoggedIn(), character: text(document.querySelector('.product-nav h2 strong')) || text(document.querySelector('.product-nav h2')), selected_animation: selected, active_animation:text(document.querySelector('.animation-settings-header h3')),preview_ready:animationReady(selected?.name), parameters: parameters(), visible_animation_count: cards().length };
+  }
+  function animationReady(name) {
+    const active=text(document.querySelector('.animation-settings-header h3'));
+    const loading=[...document.querySelectorAll('.viewer-holder h5')].some(el=>/loading/i.test(text(el)));
+    return !loading && !!active && (!name || active===name) && Number(text(document.querySelector('.playback-frames-total')))>0;
   }
   function signature() { return JSON.stringify(cards().map(card => card.id)); }
   function characters() {
@@ -50,7 +55,16 @@
   }
   function rigControl(el,index) {
     const label=text(el)||el.getAttribute('aria-label')||el.getAttribute('title')||el.name||'';
-    return {index,key:JSON.stringify([el.tagName,el.type||'',el.name||'',label,el.className]),label,type:el.tagName==='SELECT'?'select':el.type,disabled:el.disabled,value:el.type==='checkbox'?el.checked:el.value,options:el.tagName==='SELECT'?[...el.options].map(x=>({value:x.value,label:text(x)})):undefined};
+    return {index,key:JSON.stringify([el.tagName,el.type||'',el.name||'',label,el.className,el.tagName==='BUTTON'?el.value:'']),label,type:el.tagName==='SELECT'?'select':el.type,disabled:el.disabled,value:el.type==='checkbox'?el.checked:el.value,options:el.tagName==='SELECT'?[...el.options].map(x=>({value:x.value,label:text(x)})):undefined};
+  }
+  function rigStage(message,progress) {
+    if(/error|unable|failed/i.test(message))return 'error';
+    if(/processing character|uploading|auto-rigging…|please wait|just a moment/i.test(message)||progress!==null&&progress!==undefined)return 'processing';
+    if(/place.*marker|chin|wrists|elbows|knees|groin/i.test(message))return 'needs_markers';
+    if(/review/i.test(message))return 'review_required';
+    if(/proceed with this new character/i.test(message))return 'character_confirmation';
+    if(/orient.*front face forward/i.test(message))return 'orientation_required';
+    return 'awaiting_file_or_input';
   }
   function uploadState() {
     const modal = document.querySelector('.autorig-modal');
@@ -59,7 +73,7 @@
     const progress = modal.querySelector('[aria-valuenow]');
     const value = progress?.getAttribute('aria-valuenow');
     const rect=modal.getBoundingClientRect();
-    return { dialog_open: true, state: /place.*marker|chin|wrists|elbows|knees|groin/i.test(message) ? 'needs_markers' : /review/i.test(message) ? 'review_required' : /error|unable|failed/i.test(message) ? 'error' : /uploading|processing|rigging/i.test(message) ? 'processing' : 'awaiting_file_or_input', progress: value === null || value === undefined ? null : Number(value), message: message.slice(0, 2200), dialog_bounds:{x:rect.x,y:rect.y,width:rect.width,height:rect.height}, controls:rigElements().map(rigControl), buttons:[...modal.querySelectorAll('button')].map(el=>({label:text(el)||el.getAttribute('aria-label')||'',disabled:el.disabled})) };
+    return { dialog_open: true, state:rigStage(message,value), progress: value === null || value === undefined ? null : Number(value), message: message.slice(0, 2200), dialog_bounds:{x:rect.x,y:rect.y,width:rect.width,height:rect.height}, controls:rigElements().map(rigControl), buttons:[...modal.querySelectorAll('button')].map(el=>({label:text(el)||el.getAttribute('aria-label')||'',disabled:el.disabled})) };
   }
   async function execute(action, args = {}) {
     if (action === 'status') return { ...state(), content_protocol: 4 };
@@ -76,13 +90,19 @@
           control.click();await until(()=>previewState().playing===target,'Playback state did not change',3000);
         }
       }else if(args.action==='frame'){
-        if(!Number.isInteger(args.frame)||args.frame<0||args.frame>before.total_frames)throw new Error('Frame outside current clip');
+        await until(()=>previewState().total_frames>0,'PREVIEW_LOADING: clip frames are not ready. Inspect the original selection before retrying.',18000);
+        const current=previewState();
+        if(!Number.isInteger(args.frame)||args.frame<0||args.frame>current.total_frames)throw new Error('Frame outside current clip');
         await execute('preview',{action:'pause'});
         const input=document.querySelector('.playback-frames-current');
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,String(args.frame));
         input.dispatchEvent(new Event('change',{bubbles:true}));
         input.dispatchEvent(new FocusEvent('blur',{bubbles:true}));
         await until(()=>previewState().frame===args.frame,'Frame was not applied',3000);
+        // Mixamo resumes playback on committing the frame field. Stop it again
+        // in the same task so a frame request yields a stationary inspection.
+        await execute('preview',{action:'pause'});
+        await until(()=>!previewState().playing && previewState().frame===args.frame,'Frame did not remain paused',3000);
       }else{
         const labels={reset_camera:'Reset Camera',follow_camera:'Toggle Follow Camera',rotate:'Rotate',pan:'Pan',zoom:'Zoom'};
         let control;
@@ -212,6 +232,9 @@
     }
     if (action === 'download') {
       if (document.querySelector('.autorig-modal')) throw new Error('Finish or close the character upload dialog first.');
+      if(document.querySelector('.animation-settings')){
+        await until(()=>animationReady(cards().find(x=>x.selected)?.name),'PREVIEW_LOADING: export was not submitted because the requested animation is not ready.');
+      }
       const formats = { fbx_unity: 'fbx7_unity', fbx: 'fbx7_2019', fbx_ascii: 'fbx7_2019_ascii', 'fbx_7.4': 'fbx7_2014', 'fbx_6.1': 'fbx6', collada: 'dae_mixamo' };
       const reduction = { none: '0', uniform: '1', 'non-uniform': '2' };
       if (!Object.hasOwn(formats, args.format) || !Object.hasOwn(reduction, args.keyframe_reduction) || typeof args.skin !== 'boolean' || ![24,30,60].includes(args.fps)) throw new Error('Invalid download options.');
@@ -252,8 +275,14 @@
       if (!/^\d{1,20}$/.test(args.animation_id || '')) throw new Error('Invalid animation ID');
       const element = [...document.querySelectorAll('.product-animation')].find(el => el.querySelector('img')?.getAttribute('src')?.includes(`/motions/${args.animation_id}/`));
       if (!element) throw new Error('Animation is not on the current result page; search/list first.');
+      const name=cards().find(card=>card.id===args.animation_id).name;
+      if(element.classList.contains('product-selected') && animationReady(name))return state();
       element.click();
-      await until(() => cards().some(card => card.id === args.animation_id && card.selected) && parameters().available, 'SELECTION_TIMEOUT: animation controls did not become available.');
+      let stable=0;
+      await until(() => {
+        if(!cards().some(card=>card.id===args.animation_id&&card.selected)||!parameters().available||!animationReady(name)){stable=0;return false;}
+        stable ||= Date.now();return Date.now()-stable>=600;
+      }, 'SELECTION_TIMEOUT: the requested animation preview did not finish loading.');
       return state();
     }
     if (action === 'set_parameter') {

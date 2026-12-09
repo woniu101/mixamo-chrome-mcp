@@ -10,7 +10,7 @@ const uploadsReady=chrome.storage.session.get('uploadJobs').then(saved=>{for(con
 async function saveUploads(){await chrome.storage.session.set({uploadJobs:[...uploads.values()]});}
 async function saveJobs() { await chrome.storage.session.set({ downloadJobs: [...jobs.values()] }); }
 function publicJob(job) {
-  const { options, return_url, tab_id, ...result } = job;
+  const { options, return_url, tab_id, expected_stem, ...result } = job;
   return { ...result, options, note: job.state === 'unconfirmed' ? 'No confirmed receipt; inspect the original job before resubmitting.' : 'Automatic export. Chrome downloads API saves into Mixamo/ under its download directory. Poll the original request_id until complete. Browser security warnings are never accepted automatically.' };
 }
 async function pageCommand(action, args = {}) {
@@ -41,6 +41,10 @@ async function captureExport(details) {
   const job = candidates[0];
   const expected = job.options.format === 'collada' ? ['dae','zip'] : ['fbx','zip'];
   if (!expected.includes(target.extension)) return;
+  if(job.expected_stem && target.filename!==`${job.expected_stem}.${target.extension}`.slice(0,180)){
+    job.state='unconfirmed';job.error='Export filename did not match the requested character/animation. No Chrome download was started. Inspect the original selection.';
+    await saveJobs();await chrome.tabs.update(details.tabId,{url:job.return_url});return;
+  }
   job.state = 'starting_download';
   await saveJobs(); // Claim before calling Chrome, including across worker restarts.
   try {
@@ -59,7 +63,7 @@ async function captureExport(details) {
   await saveJobs();
 }
 chrome.webNavigation.onBeforeNavigate.addListener(details => { captureExport(details).catch(() => {}); }, {
-  url: [{ schemes: ['https'], hostEquals: 'mixamo-storage-prod.s3.us-west-2.amazonaws.com', pathPrefix: '/system/tmp/export_' }]
+  url: [{ schemes: ['https'], hostEquals: 'mixamo-storage-prod.s3.us-west-2.amazonaws.com', pathPrefix: '/system/tmp/export_' },{schemes:['https'],hostEquals:'mixamo-storage-prod.s3.us-west-2.amazonaws.com',pathPrefix:'/user/'}]
 });
 async function transferCommand(action, args) {
   await downloadsReady;
@@ -140,6 +144,10 @@ async function transferCommand(action, args) {
   const currentTab = await chrome.tabs.get(tabId);
   if (!mixamoURL(currentTab.url)) throw new Error('Open the intended Mixamo tab first.');
   const job = { request_id: args.request_id, options: args, started_at: Date.now(), download_id: null, state: 'submitting', mode: 'automatic', tab_id: tabId, return_url: currentTab.url };
+  if(probe.character){
+    const animation=probe.selected_animation?.name||probe.active_animation;
+    job.expected_stem=`${probe.character}${animation?'@'+animation:''}`.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_');
+  }
   jobs.set(job.request_id, job); await saveJobs();
   try {
     const prepared = await pageCommand(action, args);

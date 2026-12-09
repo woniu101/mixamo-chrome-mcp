@@ -4,14 +4,14 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const source = readFileSync(new URL('../extension/background.js', import.meta.url),'utf8');
 const helper = readFileSync(new URL('../extension/downloads.js', import.meta.url),'utf8');
-function harness({failDownload=false,pageResponse}={}) {
+function harness({failDownload=false,pageResponse,probe={}}={}) {
  let calls=0, downloadCalls=0;
  let records=[];
  let nav;
  let downloadArgs;
  const sandbox={console,URL,Date,Map,Number,JSON,String,Boolean,RegExp,Error,setTimeout,clearTimeout,setInterval,clearInterval,
  chrome:{storage:{session:{get:async()=>({}),set:async()=>{},remove:async()=>{}}},runtime:{onMessage:{addListener(){}}},
- tabs:{get:async()=>({url:'https://www.mixamo.com/#/?query=running'}),update:async()=>({}),onRemoved:{addListener(){}},sendMessage:async(id,message)=>{if(message.action==='status') return {ok:true,result:{content_protocol:4}};calls++;return pageResponse? pageResponse(message):{ok:true,result:{submitted:true}};}},
+ tabs:{get:async()=>({url:'https://www.mixamo.com/#/?query=running'}),update:async()=>({}),onRemoved:{addListener(){}},sendMessage:async(id,message)=>{if(message.action==='status') return {ok:true,result:{content_protocol:4,...probe}};calls++;return pageResponse? pageResponse(message):{ok:true,result:{submitted:true}};}},
  webNavigation:{onBeforeNavigate:{addListener(fn){nav=fn;}}},
  downloads:{onCreated:{addListener(){}},download:async args=>{downloadCalls++;downloadArgs=args;if(failDownload)throw new Error('do not leak signed URL');return 71;},search:async query=>query.id?records.filter(x=>x.id===query.id):records}},
  importScripts(){},MIXAMO_BRIDGE_CONFIG:{port:18767,token:'test'}};
@@ -57,4 +57,16 @@ test('upload commit uncertainty is retained and never replays the file input',as
  assert.equal(commits,1);
  await assert.rejects(h.call('upload_begin',{...metadata,sha256:'b'.repeat(64)}),/different file/);
  const status=await h.call('upload_status',{request_id:metadata.request_id});assert.equal(status.job.state,'unconfirmed');
+});
+
+test('custom character export is accepted only when its filename matches the selected motion',async()=>{
+ const probe={character:'Test Character',selected_animation:{name:'Idle'}};
+ const h=harness({probe});await h.call('download',args);
+ const custom=new URL(url);custom.pathname='/user/TEST%40AdobeID/character/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/tmp/export_12345678-1234-1234-1234-123456789abc.fbx';
+ custom.searchParams.set('response-content-disposition','attachment; filename="Test Character@Idle.fbx"');
+ await h.capture({tabId:7,frameId:0,url:custom.href});assert.equal(h.downloadCalls,1);
+ const stale=harness({probe});await stale.call('download',args);
+ await stale.capture({tabId:7,frameId:0,url});assert.equal(stale.downloadCalls,0);
+ const status=await stale.call('download_status',{request_id:args.request_id});assert.equal(status.state,'unconfirmed');assert.match(status.error,/filename/);
+ assert.equal(status.expected_stem,undefined);
 });

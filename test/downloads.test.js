@@ -30,4 +30,8 @@ test('export URL parser accepts only the observed vendor export location and a s
  const credentials = new URL(url);credentials.username='user';assert.equal(api.exportTarget(credentials.href),null);
  const otherPath = new URL(url);otherPath.pathname='/arbitrary.fbx';assert.equal(api.exportTarget(otherPath.href),null);
  const missingSignature = new URL(url);missingSignature.searchParams.delete('X-Amz-Signature');assert.equal(api.exportTarget(missingSignature.href),null);
+ const custom=new URL(url);custom.pathname='/user/TESTACCOUNT%40AdobeID/character/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/tmp/export_12345678-1234-1234-1234-123456789abc.fbx';
+ assert.equal(api.exportTarget(custom.href).filename,'Running.fbx');
+ assert.equal(JSON.stringify(api.exportTarget(custom.href)).includes('TESTACCOUNT'),false);
+ custom.pathname=custom.pathname.replace('/tmp/','/assets/');assert.equal(api.exportTarget(custom.href),null);
 });

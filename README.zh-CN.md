@@ -2,7 +2,7 @@
 
 通过本地 MCP 和 Chrome 扩展控制日常浏览器里已经登录的 Mixamo 标签页。复用原有登录，不提取 Cookie、密码或 Adobe 访问令牌，不启动独立登录浏览器。项目与 Adobe 无隶属关系。
 
-## 0.4.0 功能与验证状态
+## 0.4.1 功能与验证状态
 
 | 功能 | 工具 | 状态 |
 | --- | --- | --- |
@@ -10,16 +10,16 @@
 | 动作搜索、列表、选择 | `mixamo_search_animations` / `mixamo_list_animations` / `mixamo_select_animation` | 真实网页已验证 |
 | 动作参数、镜像、原地动作 | `mixamo_get_parameters` / `mixamo_set_parameter` | 参数读写已实测；渲染效果须观察 |
 | 自动导出并保存文件 | `mixamo_download_animation` / `mixamo_download_status` | 0.3.0 已真实完成 FBX for Unity 下载 |
-| 角色搜索、分页、切换 | `mixamo_catalog` / `mixamo_select_character` | 0.4.0 新增，等待升级后实测 |
-| 裁剪起止 | `mixamo_set_parameter` 的 `index: 0/1` | 本地测试通过，待网页实测 |
-| 本地 FBX / OBJ / ZIP 直接上传 | `mixamo_upload_character` | 文件分块、哈希、单次提交测试通过，待网页实测 |
+| 角色搜索、分页、切换 | `mixamo_catalog` / `mixamo_select_character` | 0.4.0 真实角色切换与动作分页已验证 |
+| 裁剪起止 | `mixamo_set_parameter` 的 `index: 0/1` | 真实修改、独立读回和恢复已验证 |
+| 本地 FBX / OBJ / ZIP 直接上传 | `mixamo_upload_character` | 真实 FBX 和未绑骨 OBJ 上传已验证 |
 | 打开上传、检查进度和绑定状态 | `mixamo_open_character_upload` / `mixamo_upload_status` | 对话框识别已检查；不以关闭推断成功 |
-| 绑定步骤、朝向和选项 | `mixamo_rig_action` / `mixamo_rig_control` | 实验功能，待模型实测 |
-| 关节点拖动 | `mixamo_rig_drag` | 实验功能，未验证网站是否接受合成拖动 |
-| 播放、暂停、逐帧、骨骼与相机 | `mixamo_preview` | 按真实网页控件实现；本地播放测试通过，待实测 |
-| 预览截图 | `mixamo_screenshot` | 仅允许连接的活动 Mixamo 标签页；待实测 |
+| 绑定步骤、朝向和选项 | `mixamo_rig_action` / `mixamo_rig_control` | 审核、Next、骨架选项已实测；其他朝向操作待验收 |
+| 关节点拖动 | `mixamo_rig_drag` | 已在真实模型上放置关节点并完成自动绑骨 |
+| 播放、暂停、逐帧、骨骼与相机 | `mixamo_preview` | 播放、暂停、骨骼已实测；跳帧修复待加载 0.4.1 验证 |
+| 预览截图 | `mixamo_screenshot` | 真实预览和绑骨截图已验证；仅连接的活动标签页 |
 
-当前共 19 个 MCP 工具。**尚未宣称任意未绑定模型都能全自动绑骨，也未宣称网站全部功能已通过验收。** 详细证据见 [VALIDATION.md](VALIDATION.md)。Aero、账号管理、付费、批量资产再分发不属于本工具的建模/动作工作流。
+当前共 19 个 MCP 工具，21 项本地测试通过。0.4.0 已真实完成未绑骨人形的上传、关节点放置、骨架处理与角色确认。自定义角色导出发现路径差异和旧动作加载竞态，0.4.1 已修复并增加导出文件名核对，等待重新加载扩展后验收最终文件。**尚未宣称任意未绑定模型都能全自动绑骨，也未宣称网站全部功能已通过验收。** 详细证据见 [VALIDATION.md](VALIDATION.md)。Aero、账号管理、付费、批量资产再分发不属于本工具的建模/动作工作流。
 
 ## 安装与升级
 
@@ -52,7 +52,7 @@ npm run setup
 
 `mixamo_upload_character` 接收明确指定的本地绝对路径和稳定 `request_id`，最多 128 MiB。文件在本机分块传给扩展，完整 SHA-256 校验后设置网站正常文件输入，交给 Adobe 上传；本地路径不传给网页。重复 ID 不会重新提交已提交或状态不明的上传。
 
-上传后轮询 `mixamo_upload_status`：检查进度、报错、朝向、关节点或审核提示。用 `mixamo_screenshot` 观察画面，绑定选项必须取自当前 `controls` 返回的 index/key。关节点工具的坐标相对于当前对话框归一化，拖动后必须再次截图检查；合成事件是否被网站接受尚待真实模型验证。按钮点击、文件已提交或对话框消失均不代表绑定成功。
+上传后轮询 `mixamo_upload_status`：检查进度、报错、朝向、关节点或审核提示。用 `mixamo_screenshot` 观察画面，绑定选项必须取自当前 `controls` 返回的 index/key；无手指测试模型选用 No Fingers (25)。关节点工具的坐标相对于当前对话框归一化，拖动后必须再次截图检查；合成拖动已在一个原始 T 姿测试模型上被网站接受，仍需逐个模型检查位置和结果。按钮点击、文件已提交或对话框消失均不代表绑定成功。
 
 ## 本地诊断
 

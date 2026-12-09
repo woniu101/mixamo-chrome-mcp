@@ -18,7 +18,7 @@ function page(html) {
 }
 const fixture = `<a>Log out</a><div class="product-nav"><h2>Walking on <strong>Test character</strong></h2></div>
 <div class="product-animation product-selected"><div class="product-image"><img src="https://example.test/motions/123/animated.gif"></div><p class="text-capitalize">Walking</p></div>
-<div class="animation-settings"><input type="checkbox" name="mirror"><input class="animation-slider-value" name="overdrive" type="number" value="50" min="0" max="100"><input type="number" name="trim" value="0"><input type="number" name="trim" value="100"></div>`;
+<div class="animation-settings"><div class="animation-settings-header"><h3>Walking</h3></div><input type="checkbox" name="mirror"><input class="animation-slider-value" name="overdrive" type="number" value="50" min="0" max="100"><input type="number" name="trim" value="0"><input type="number" name="trim" value="100"></div><span class="playback-frames-total">21</span>`;
 test('reads cards, selected character and actual checkbox values without account storage', async () => {
   const { dom, call } = page(fixture);
   try {
@@ -116,10 +116,39 @@ test('upload verifies full content hash and never dispatches the same file twice
 test('playback frame selection pauses first and rejects frames outside the live clip',async()=>{
  const {dom,call}=page(fixture+'<div class="viewer"><canvas></canvas></div><div class="playback-buttons"><span class="fa fa-pause"></span></div><input class="playback-frames-current" value="5"><span class="playback-frames-total">21</span>');
  const button=dom.window.document.querySelector('.playback-buttons span');button.onclick=()=>{button.className=button.classList.contains('fa-pause')?'fa fa-play':'fa fa-pause';};
+ dom.window.document.querySelector('.playback-frames-current').addEventListener('blur',()=>{button.className='fa fa-pause';});
  try{
   assert.equal((await call('preview',{action:'status'})).result.playing,true);
   assert.equal((await call('preview',{action:'frame',frame:10})).result.after.frame,10);
   assert.equal((await call('preview',{action:'status'})).result.playing,false);
   assert.match((await call('preview',{action:'frame',frame:22})).error,/outside/);
+ }finally{dom.window.close();}
+});
+
+test('rig status distinguishes orientation, confirmation and instructions from processing',async()=>{
+ const {dom,call}=page(fixture+'<div class="autorig-modal">Upload character. Learn Auto-Rigging basics.</div>');
+ const modal=dom.window.document.querySelector('.autorig-modal');
+ try{
+  assert.equal((await call('upload_status')).result.state,'awaiting_file_or_input');
+  modal.textContent='Orient. Use arrow buttons. Have its front face forward.';
+  assert.equal((await call('upload_status')).result.state,'orientation_required');
+  modal.textContent='Change Character. Proceed with this new character?';
+  assert.equal((await call('upload_status')).result.state,'character_confirmation');
+  modal.textContent='Auto-Rigging… Please Wait...';
+  assert.equal((await call('upload_status')).result.state,'processing');
+ }finally{dom.window.close();}
+});
+
+test('selection waits for the new animation preview instead of stale controls',async()=>{
+ const {dom,call}=page(fixture+'<div class="product-animation"><div class="product-image"><img src="https://example.test/motions/125/animated.gif"></div><p>Jump</p></div>');
+ const target=dom.window.document.querySelectorAll('.product-animation')[1];
+ target.onclick=()=>{
+  dom.window.document.querySelector('.product-selected').classList.remove('product-selected');target.classList.add('product-selected');
+  dom.window.document.querySelector('.playback-frames-total').textContent='0';
+  setTimeout(()=>{dom.window.document.querySelector('h3').textContent='Jump';dom.window.document.querySelector('.playback-frames-total').textContent='40';},100);
+ };
+ try{
+  const result=await call('select',{animation_id:'125'});
+  assert.equal(result.result.active_animation,'Jump');assert.equal(result.result.preview_ready,true);
  }finally{dom.window.close();}
 });

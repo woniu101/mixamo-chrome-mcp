@@ -1,6 +1,6 @@
 {
   "name": "mixamo-chrome-mcp",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Control an already signed-in Mixamo tab through a local MCP server and Chrome extension.",
   "type": "module",
   "private": true,

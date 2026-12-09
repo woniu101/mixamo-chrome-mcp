@@ -19,7 +19,11 @@
     try {
       const url = new URL(value);
       if (url.protocol !== 'https:' || url.hostname !== 'mixamo-storage-prod.s3.us-west-2.amazonaws.com' || url.port || url.username || url.password) return null;
-      if (!/^\/system\/tmp\/export_[a-f0-9-]{36}\.(fbx|dae|zip)$/i.test(url.pathname)) return null;
+      // Catalog characters and uploaded characters use distinct, observed
+      // storage layouts. Account/character path components never leave here.
+      const uuid='[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
+      const path=new RegExp(`^/(?:system/tmp|user/[A-Za-z0-9%._@-]{1,128}/character/${uuid}/tmp)/export_${uuid}\\.(fbx|dae|zip)$`,'i');
+      if (!path.test(url.pathname)) return null;
       if (!url.searchParams.has('X-Amz-Signature') || !url.searchParams.has('X-Amz-Expires')) return null;
       const disposition = url.searchParams.get('response-content-disposition') || '';
       const match = disposition.match(/^attachment;\s*filename="([^"\r\n]+)"$/i);
