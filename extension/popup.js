@@ -15,9 +15,9 @@ function render(state) {
   document.querySelector('.connection').dataset.state = connected ? 'connected' : connecting ? 'checking' : 'disconnected';
   $('badge-text').textContent = connected ? '已连接' : connecting ? '检测中' : '未连接';
   $('state-title').textContent = connected ? '已连接 Mixamo' : connecting ? '正在建立连接' : '连接你的 Mixamo';
-  $('state-description').textContent = connected ? '当前标签页已就绪，可以开始创作。' : connecting ? '稍等片刻，正在与浏览器建立连接。' : '回到已登录的页面，一键连接当前标签页。';
+  $('state-description').textContent = connected ? '页面已就绪，可以开始操作。' : connecting ? '正在与浏览器建立连接，请稍候。' : '打开已登录的 Mixamo 页面，点击下方按钮即可连接。';
   $('connection-note').textContent = connected ? '登录状态已复用 · 无需重复登录' : '本地连接 · 由你掌控';
-  $('connect-label').textContent = busy ? '正在连接…' : connected ? '重新连接当前标签页' : '连接当前标签页';
+  $('connect-label').textContent = busy ? '正在连接…' : connected ? '重新连接页面' : '连接当前页面';
   $('connect').disabled = busy;
   $('disconnect').disabled = busy || state.tabId === null || state.tabId === undefined;
   $('tab-id').textContent = state.tabId ?? '—';

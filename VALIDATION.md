@@ -19,3 +19,7 @@ Limits: this is an experimental prototype verified in one local environment, not
 ## Extension UI 0.1.1
 
 Redesigned the popup with a Chinese interface, an original M/node icon, connection status card, action states and expandable diagnostic details. PNG icons are included at 16, 32, 48 and 128 pixels, with an editable SVG source. The same popup HTML/CSS/JS was served locally with a mock Chrome runtime and inspected in a browser: connected and disconnected rendering, reconnect/disconnect buttons, translated error messaging and expanded details all worked with no horizontal overflow at 368px. This visual check does not claim the installed Chrome extension was reloaded; reload it in chrome://extensions to apply the generated extension-local update.
+
+## Extension UI 0.1.2
+
+Increased panel width to 400px and readable type sizes: 22px state heading, 14px descriptions, 15px buttons, and at least 12px for supporting text. Replaced the tiny English caption with Chinese, shortened button and guidance copy, increased spacing and contrast, and removed decorative rings and arrows. Connected, disconnected and error states were inspected in the same local browser preview. No horizontal overflow was observed. Long error/detail content scrolls within the 600px popup height limit. JavaScript syntax checks passed and the machine-local extension folder was regenerated.
