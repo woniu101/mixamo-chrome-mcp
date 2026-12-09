@@ -41,7 +41,7 @@ export function createBridge(settings = config()) {
     if (req.headers.origin || !authorized(req.headers.authorization)) { res.writeHead(403).end(); return; }
     res.setHeader('Content-Type', 'application/json');
     if (req.method === 'GET' && req.url === '/health') {
-      res.end(JSON.stringify({ service: 'mixamo-chrome-mcp', version: '0.2.1', connected: Boolean(peer), extension_version: peerVersion, protocol_version: peerProtocol, transfers_supported: Boolean(peer) && peerProtocol >= 2, busy })); return;
+      res.end(JSON.stringify({ service: 'mixamo-chrome-mcp', version: '0.2.3', connected: Boolean(peer), extension_version: peerVersion, protocol_version: peerProtocol, transfers_supported: Boolean(peer) && peerProtocol >= 2, busy })); return;
     }
     if (req.method !== 'POST' || req.url !== '/call') { res.writeHead(404).end(); return; }
     try {

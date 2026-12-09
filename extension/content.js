@@ -82,8 +82,17 @@
       if (!selects.every((select,i) => select.value === values[i])) throw new Error('Download settings could not be verified.');
       const button = modal.querySelector('.modal-footer button.btn-primary');
       if (!button || button.disabled || !/^download$/i.test(text(button))) throw new Error('Download confirmation unavailable; no export submitted.');
-      button.click();
-      return { submitted: true, options: args, note: 'Export requested. Poll the original job for actual Chrome download completion.' };
+      // Programmatic click is not user activation. Leave the final action to a
+      // genuine click and arm receipt matching only when that click occurs.
+      if (button.__mixamoConfirmListener) button.removeEventListener('click', button.__mixamoConfirmListener, true);
+      const listener = event => {
+        if (!event.isTrusted) return;
+        button.removeEventListener('click', listener, true);
+        chrome.runtime.sendMessage({ kind: 'mixamo-download-confirmed', request_id: args.request_id }).catch(() => {});
+      };
+      button.__mixamoConfirmListener = listener;
+      button.addEventListener('click', listener, true);
+      return { submitted: false, awaiting_user_confirmation: true, options: args, next_step: 'Click Download once in the Mixamo dialog, then poll the original request_id. Settings are prepared; no export has been submitted by MCP.' };
     }
     if (action === 'search') {
       if (typeof args.query !== 'string' || args.query.length > 120) throw new Error('Invalid search query');
