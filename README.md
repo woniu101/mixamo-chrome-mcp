@@ -1,5 +1,7 @@
 # Mixamo Chrome MCP
 
+> **0.2.3 download behavior:** MCP prepares settings only. Click the final Download button yourself in Mixamo, then query the original request ID. A trusted page click arms receipt matching. Preparation is not export submission or download completion. The user confirmed normal manual downloading works; live verification of this updated assisted flow is pending a reload. Older automatic-submission instructions below are superseded by this behavior.
+
 [简体中文](README.zh-CN.md)
 
 Connect an **already signed-in Mixamo tab in your normal Chrome browser** to an MCP client. This independent project uses a small Manifest V3 extension and a loopback-only Node.js bridge. It does not launch an automated login browser, extract cookies, or use Adobe's private API.

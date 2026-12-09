@@ -1,5 +1,11 @@
 # Validation status
 
+## Assisted download 0.2.3 (current)
+
+The user supplied a screenshot of a completed manual X Bot@Running.fbx download (about 1.7 MB). This confirms manual downloading works in that environment; it does not establish the exact cause of the previous synthetic-click failure. The content script previously used HTMLElement.click() for final confirmation, which does not create trusted user activation.
+
+The current download tool prepares settings only and returns awaiting_user_confirmation. A real page click arms receipt matching. Ten tests passed, including preparation without clicking the final button and rejection of premature receipt matching. Syntax checks passed. Live verification of this updated assisted flow is pending extension reload and page refresh. The successful manual download is not silently assigned to the earlier uncertain automatic export. Earlier automatic-submission notes below are historical.
+
 Live verification passed on 2026-12-09 using Windows, the user's normal signed-in Chrome profile, a locally loaded Manifest V3 extension, and the real stdio MCP client. No Adobe cookies or credentials were copied into the bridge.
 
 Verified acceptance path:
