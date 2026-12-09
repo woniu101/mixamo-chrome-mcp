@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Mixamo Chrome MCP Bridge",
+  "version": "0.1.0",
+  "description": "Connect one signed-in Mixamo tab to your local MCP client.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage", "activeTab", "scripting"],
+  "host_permissions": ["https://www.mixamo.com/*", "https://mixamo.com/*", "http://127.0.0.1/*"],
+  "background": {"service_worker": "background.js"},
+  "action": {"default_popup": "popup.html"},
+  "content_scripts": [{"matches": ["https://www.mixamo.com/*", "https://mixamo.com/*"], "js": ["content.js"]}],
+  "content_security_policy": {"extension_pages": "script-src 'self'; object-src 'none'; connect-src ws://127.0.0.1:18767"}
+}

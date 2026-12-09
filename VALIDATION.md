@@ -1,0 +1,17 @@
+# Validation status
+
+Live verification passed on 2026-12-09 using Windows, the user's normal signed-in Chrome profile, a locally loaded Manifest V3 extension, and the real stdio MCP client. No Adobe cookies or credentials were copied into the bridge.
+
+Verified acceptance path:
+
+1. `mixamo_connection` reported `connected: true`.
+2. `mixamo_status` reported `logged_in: true` and 48 visible animation cards.
+3. `mixamo_search_animations` changed the existing walking search to running and returned a new page of 48 cards (228 results reported by the page).
+4. `mixamo_select_animation` selected the public catalog item Running, ID `117750901`. `mixamo_get_parameters` returned Overdrive, arm-space, trim endpoints, mirror and inplace.
+5. `mixamo_set_parameter` changed mirror from false to true; a separate MCP read returned true. It was then restored to false.
+6. A numeric arm-space change from 50 to 55 was read back by a separate MCP call and then restored to 50.
+7. An independent browser DOM observation confirmed the Running selection and restored controls. This validates visible page state, not the correctness of rendered skeletal motion.
+
+Automated checks: 5 tests passed; JavaScript syntax checks passed; npm audit reported 0 vulnerabilities after updating Zod to 4.6.7 or newer.
+
+Limits: this is an experimental prototype verified in one local environment, not a cross-platform or long-duration reliability claim. Upload, rigging markers and animation downloads are not implemented. Trim endpoints are read-only. Selection may return while extra motion-specific controls are still arriving; call `mixamo_get_parameters` after selection for the latest controls. Numeric fields without DOM min/max attributes cannot provide server-enforced bounds. No model files, account identifiers, cookies, screenshots or pairing tokens are included in this report.

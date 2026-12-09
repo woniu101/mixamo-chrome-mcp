@@ -1,0 +1,26 @@
+{
+  "name": "mixamo-chrome-mcp",
+  "version": "0.1.0",
+  "description": "Control an already signed-in Mixamo tab through a local MCP server and Chrome extension.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "setup": "node src/setup.js",
+    "start": "node src/mcp.js",
+    "bridge": "node src/bridge.js",
+    "test": "node --test",
+    "check": "node --check src/bridge.js && node --check src/mcp.js && node --check extension/background.js && node --check extension/content.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "ws": "^8.19.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0"
+  }
+}

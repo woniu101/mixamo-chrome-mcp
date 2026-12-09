@@ -1,0 +1,6 @@
+node_modules/
+extension-local/
+.local/
+*.log
+*.zip
+test-results/
