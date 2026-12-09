@@ -1,29 +1,28 @@
 <!doctype html>
 <html lang="zh-CN">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mixamo Bridge</title><link rel="stylesheet" href="popup.css"></head>
-<body>
-<main class="panel">
+<body><main class="panel">
   <header class="brand">
-    <img class="brand-icon" src="icons/icon-128.png" width="44" height="44" alt="">
-    <div class="brand-copy"><h1>Mixamo <span>Bridge</span></h1><p>Chrome 连接助手</p></div><span class="version">MCP</span>
+    <img src="icons/icon-128.png" width="32" height="32" alt="">
+    <h1>Mixamo <span>Bridge</span></h1>
+    <span class="badge" role="status"><i aria-hidden="true"></i><span id="badge-text">检测中</span></span>
   </header>
   <section class="connection" data-state="checking" aria-labelledby="state-title">
-    <div class="connection-top"><span class="eyebrow">浏览器连接</span><span class="status-pill"><i></i><span id="badge-text">检测中</span></span></div>
-    <div class="connection-body">
-      <span class="connection-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m9.5 14.5 5-5M8.2 16.8l-1 1a4.25 4.25 0 0 1-6-6l4-4a4.25 4.25 0 0 1 6 0m1.6-.6 1-1a4.25 4.25 0 0 1 6 6l-4 4a4.25 4.25 0 0 1-6 0" transform="translate(1 0)" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg></span>
-      <div><h2 id="state-title">正在检测连接</h2><p id="state-description">稍等片刻，查看浏览器连接状态。</p></div>
-    </div>
-    <div class="connection-bottom"><span class="mini-dot"></span><span id="connection-note">本地连接 · 由你掌控</span><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3 8 3 3 7-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <h2 id="state-title">正在检测连接</h2>
+    <p id="state-description">正在查看浏览器连接状态。</p>
   </section>
   <section class="actions" aria-label="连接操作">
-    <button class="primary" id="connect"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M7 5v6m6-6v6M5 8h10v3a5 5 0 0 1-10 0V8Zm5 8v2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="connect-label">连接当前页面</span></button>
-    <button class="secondary" id="disconnect" disabled aria-label="断开 Mixamo 连接"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2v7m-4-5a7 7 0 1 0 8 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>断开</span></button>
+    <button class="primary" id="connect"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M7 3v5m6-5v5M5 6h10v4a5 5 0 0 1-10 0V6Zm5 9v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="connect-label">连接当前页面</span></button>
+    <button class="secondary" id="disconnect" disabled aria-label="断开 Mixamo 连接">断开</button>
   </section>
   <p class="error-message" id="error" role="alert" hidden></p>
-  <section class="guide" aria-label="使用步骤"><div class="section-label">开始使用</div><ol><li><b>1</b><span>打开页面</span></li><li><b>2</b><span>登录账号</span></li><li><b>3</b><span>点击连接</span></li></ol></section>
   <footer>
-    <div class="privacy"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m10 2 6 2.5V9c0 4-2.5 6.5-6 9-3.5-2.5-6-5-6-9V4.5L10 2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="m7.5 9.8 1.7 1.7 3.4-3.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>仅控制所选页面，登录信息保留在本机</span></div>
-    <details><summary>连接详情<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m5 6 3 3 3-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="details-content"><span>标签页 <code id="tab-id">—</code></span><span>状态 <code id="raw-state">checking</code></span><p>连接不可用时，请先启动 MCP 客户端，再回到 Mixamo 页面连接。</p></div></details>
+    <span class="local"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m8 1 5 2v4c0 3-2 5-5 7-3-2-5-4-5-7V3l5-2Z" stroke="currentColor" stroke-width="1.2"/><path d="m5.5 7.5 1.5 1.5 3-3" stroke="currentColor" stroke-width="1.2"/></svg>本地连接 · 复用登录</span>
+    <button class="details-toggle" id="details-toggle" aria-expanded="false" aria-controls="connection-details">连接详情<span aria-hidden="true">⌄</span></button>
   </footer>
-</main><script src="popup.js"></script>
-</body></html>
+  <section class="details-content" id="connection-details" aria-label="连接详情" hidden>
+    <div>标签页 <code id="tab-id">—</code></div>
+    <div>状态 <code id="raw-state">checking</code></div>
+    <p>连接不可用时，请先启动 MCP 客户端，再回到 Mixamo 页面连接。</p>
+  </section>
+</main><script src="popup.js"></script></body></html>

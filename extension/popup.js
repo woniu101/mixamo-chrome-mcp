@@ -12,11 +12,10 @@ function render(state) {
   lastState = state;
   const connected = state.status === 'connected';
   const connecting = busy || state.status === 'connecting' || state.status === 'checking';
-  document.querySelector('.connection').dataset.state = connected ? 'connected' : connecting ? 'checking' : 'disconnected';
+  document.body.dataset.state = connected ? 'connected' : connecting ? 'checking' : 'disconnected';
   $('badge-text').textContent = connected ? '已连接' : connecting ? '检测中' : '未连接';
-  $('state-title').textContent = connected ? '已连接 Mixamo' : connecting ? '正在建立连接' : '连接你的 Mixamo';
-  $('state-description').textContent = connected ? '页面已就绪，可以开始操作。' : connecting ? '正在与浏览器建立连接，请稍候。' : '打开已登录的 Mixamo 页面，点击下方按钮即可连接。';
-  $('connection-note').textContent = connected ? '登录状态已复用 · 无需重复登录' : '本地连接 · 由你掌控';
+  $('state-title').textContent = connected ? '已连接 Mixamo' : connecting ? '正在建立连接' : '连接 Mixamo';
+  $('state-description').textContent = connected ? '页面已就绪，可以开始操作。' : connecting ? '正在连接当前页面，请稍候。' : '在已登录的 Mixamo 页面点击连接。';
   $('connect-label').textContent = busy ? '正在连接…' : connected ? '重新连接页面' : '连接当前页面';
   $('connect').disabled = busy;
   $('disconnect').disabled = busy || state.tabId === null || state.tabId === undefined;
@@ -39,3 +38,8 @@ for (const kind of ['connect', 'disconnect']) $(kind).onclick = async () => {
 };
 refresh();
 setInterval(refresh, 1500);
+$('details-toggle').onclick = () => {
+  const open = $('details-toggle').getAttribute('aria-expanded') !== 'true';
+  $('details-toggle').setAttribute('aria-expanded', String(open));
+  $('connection-details').hidden = !open;
+};

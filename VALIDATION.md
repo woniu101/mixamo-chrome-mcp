@@ -23,3 +23,7 @@ Redesigned the popup with a Chinese interface, an original M/node icon, connecti
 ## Extension UI 0.1.2
 
 Increased panel width to 400px and readable type sizes: 22px state heading, 14px descriptions, 15px buttons, and at least 12px for supporting text. Replaced the tiny English caption with Chinese, shortened button and guidance copy, increased spacing and contrast, and removed decorative rings and arrows. Connected, disconnected and error states were inspected in the same local browser preview. No horizontal overflow was observed. Long error/detail content scrolls within the 600px popup height limit. JavaScript syntax checks passed and the machine-local extension folder was regenerated.
+
+## Extension UI 0.1.3
+
+Implemented the user-approved compact concept: 320px wide and about 235px tall with details collapsed. Removed the large status card and onboarding steps; kept a single status line, short description, connect/disconnect actions and expandable diagnostics. Inspected the actual popup files in a browser with a mock Chrome runtime: dimensions matched, details expanded, connect updated the status, and disconnect cleared the tab ID and disabled its button. Syntax checks passed and extension-local was regenerated. Applying this update to an already loaded Chrome extension still requires a manual reload.
