@@ -15,3 +15,7 @@ Verified acceptance path:
 Automated checks: 5 tests passed; JavaScript syntax checks passed; npm audit reported 0 vulnerabilities after updating Zod to 4.6.7 or newer.
 
 Limits: this is an experimental prototype verified in one local environment, not a cross-platform or long-duration reliability claim. Upload, rigging markers and animation downloads are not implemented. Trim endpoints are read-only. Selection may return while extra motion-specific controls are still arriving; call `mixamo_get_parameters` after selection for the latest controls. Numeric fields without DOM min/max attributes cannot provide server-enforced bounds. No model files, account identifiers, cookies, screenshots or pairing tokens are included in this report.
+
+## Extension UI 0.1.1
+
+Redesigned the popup with a Chinese interface, an original M/node icon, connection status card, action states and expandable diagnostic details. PNG icons are included at 16, 32, 48 and 128 pixels, with an editable SVG source. The same popup HTML/CSS/JS was served locally with a mock Chrome runtime and inspected in a browser: connected and disconnected rendering, reconnect/disconnect buttons, translated error messaging and expanded details all worked with no horizontal overflow at 368px. This visual check does not claim the installed Chrome extension was reloaded; reload it in chrome://extensions to apply the generated extension-local update.

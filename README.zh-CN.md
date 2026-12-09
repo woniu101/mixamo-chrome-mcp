@@ -54,4 +54,6 @@ npm audit
 
 修改扩展源代码后运行 `npm run setup`，在 Chrome 扩展页重新加载扩展并重新连接。诊断工具：`node src/client.js mixamo_connection`。
 
+扩展界面 0.1.1 提供中文面板、原创图标、连接状态卡片和可展开的连接详情。更新后需在 Chrome 扩展页点击该扩展的重新加载按钮，随后回到 Mixamo 页面重新连接。
+
 源代码采用 MIT 许可证。Mixamo 网站、模型和动作资产不包含在本项目中，其服务条款和资产许可仍然适用。

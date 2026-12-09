@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Mixamo Chrome MCP Bridge",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Connect one signed-in Mixamo tab to your local MCP client.",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "activeTab", "scripting"],
   "host_permissions": ["https://www.mixamo.com/*", "https://mixamo.com/*", "http://127.0.0.1/*"],
   "background": {"service_worker": "background.js"},
-  "action": {"default_popup": "popup.html"},
+  "icons": {"16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png"},
+  "action": {"default_title": "Mixamo Bridge · 连接你的创作", "default_popup": "popup.html", "default_icon": {"16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png"}},
   "content_scripts": [{"matches": ["https://www.mixamo.com/*", "https://mixamo.com/*"], "js": ["content.js"]}],
   "content_security_policy": {"extension_pages": "script-src 'self'; object-src 'none'; connect-src ws://127.0.0.1:18767"}
 }
