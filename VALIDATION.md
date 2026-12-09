@@ -35,3 +35,9 @@ Live Mixamo download options were inspected: FBX for Unity, skin, frame rate and
 ## Live transfer probe / 0.2.1
 
 The live connection and search succeeded, but transfer actions returned Unsupported action. A version handshake confirmed that Chrome was still running a legacy extension (no protocol version advertised). No download was submitted. Added explicit extension protocol negotiation and page-script version checks: old code is rejected before transfer submission with reload/refresh guidance. Ten tests passed, including rejection of a legacy peer. The browser must load extension 0.2.1 and refresh Mixamo before live export verification can continue.
+
+## Live export submission / 0.2.2
+
+The reloaded extension advertised version 0.2.1 and content protocol 2. Using the existing signed-in tab, the MCP selected Running on X Bot and submitted one FBX for Unity export with skin, 30 FPS, no keyframe reduction. Mixamo displayed Preparing download and navigated to its storage host. Chrome then showed ERR_BLOCKED_BY_CLIENT. No completed file download or FBX validity is claimed. The tab was returned to Mixamo; no replacement export was submitted. The original request ID is retained for status inspection.
+
+Fixed status routing so download_status can read the original receipt even when the connected tab has navigated outside Mixamo. Other commands still require the tab to be on Mixamo. This routing fix requires an extension reload to take effect; it does not bypass browser blocking. Signed export URLs and account data are excluded from this report.

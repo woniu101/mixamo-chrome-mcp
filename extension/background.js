@@ -98,8 +98,12 @@ async function connect() {
       }
       if (!message.id) return;
       try {
-        const tab = await chrome.tabs.get(tabId);
-        if (!mixamoURL(tab.url)) throw new Error('Connected tab left Mixamo; reconnect on the intended tab.');
+        // Download receipts belong to the original job, even if export navigated
+        // the tab away or Chrome displayed a blocked-download page.
+        if (message.action !== 'download_status') {
+          const tab = await chrome.tabs.get(tabId);
+          if (!mixamoURL(tab.url)) throw new Error('Connected tab left Mixamo; reconnect on the intended tab.');
+        }
         const result = await transferCommand(message.action, message.args || {});
         ws.send(JSON.stringify({ id: message.id, ok: true, result }));
       } catch (error) { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ id: message.id, ok: false, error: error.message })); }
